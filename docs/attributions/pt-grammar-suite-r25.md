@@ -154,7 +154,7 @@ same dict classes (A) via `nomatch_trace` deepest-cause stalls.
    (`MessagesBundle_pt_PT.properties:289-290`) — desc "Falta de pontuação final no final do
    parágrafo", message "Adicione pontuação final ao fim do parágrafo." — via a new
    `description` field + `with_description` on the rule (og-rules text_level_rules.rs) and
-   the pt arm in engine.rs (the ru message-only precedent is at engine.rs:1556). Pinned by
+   the pt arm in engine.rs (the ru message-only precedent is at engine.rs:1567). Pinned by
    `portuguese_paragraph_end_rule_has_pt_description_and_message`.
 6. Promote this file to `docs/attributions/pt-grammar-suite-r25.md` — DONE (this file); the
    r23 doc is stale (documents the pre-port 480 set) and stays unedited as history.

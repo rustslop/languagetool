@@ -28,7 +28,7 @@ tracked by their in-code pinned suites and the run notes under
 | pt-PT | 3,551/3,554 | 482/482 main; 3,069/3,072 antipatterns. |
 | pt grammar | 5,534/5,539 | Portuguese grammar suite (main rules). |
 | pt style | 3,713/3,713 | Portuguese style suite, at ceiling. |
-| ca | 25,258/25,745 | 479 dict-excluded, 8 surface residues. +69 vs the old pin = +27 baseline/Wave-1 drift + +42 Wave-2 (DONARSELI_BE 29 + GERUNDI_POSTERIORITAT 13 leaving the failure list). Remaining FindSuggestions* / NumberInWord dict-blocked on the absent `ca-ES_spelling.dict`. DA/AnyDet keep-match-on-missing-reading divergence: where Java throws and drops the match, the Rust determiner-suggest filters keep the match with XML suggestions (documented divergence, pinned by unit test). It follows a single-variant ca design: one rule set serves ca-ES and ca-ES-valencia, so DonarseliBe always uses the ca-ES form and no valencia/balear rule sets are wired. Sub-attribution of the +69 (vs +42 Wave-2-only) is recorded here and in the ca run notes so the pin bump is traceable. |
+| ca | 25,258/25,745 | 479 dict-excluded, 8 surface residues. +69 vs the old pin = +27 baseline/Wave-1 drift + +42 Wave-2 (DONARSELI_BE 29 + GERUNDI_POSTERIORITAT 13 leaving the failure list). Remaining FindSuggestions* / NumberInWord dict-blocked on the absent `ca-ES_spelling.dict`. DA/AnyDet keep-match-on-missing-reading divergence: where Java throws and drops the match, the Rust determiner-suggest filters keep the match with XML suggestions (documented divergence, pinned by unit test). It follows a single-variant ca design: one rule set serves ca-ES and ca-ES-valencia, so DonarseliBe always uses the ca-ES form and no valencia/balear rule sets are wired. Sub-attribution of the +69 (vs +42 Wave-2-only) is recorded here and in the commit history so the pin bump is traceable. |
 | fr | 15,260/15,293 | |
 | sv | zero residue | |
 | sl | zero residue | |
@@ -51,9 +51,11 @@ consolidation; en, de and pt style are at their ceilings.
   confidence gate is applied, and the winner is then checked against the
   supported set. There is no silent English fallback — undetectable or
   low-confidence text still returns 400.
-- There are **70 profile files on disk** in `lang-profiles/`, of which **34
-  are profile-only without engines** (detectable in principle, but with no
-  engine to check with). The bundled `lang-profiles/` loading currently
+- There are **70 profile files on disk** in `lang-profiles/`, of which **36
+  are profile-only without engines** (the remaining 34 files cover 33 engine
+  short codes, with zh via zh-CN and zh-TW; crh and eo have no profile file)
+  (detectable in principle, but with no engine to check with). The bundled
+  `lang-profiles/` loading currently
   loads zero profiles (filename-suffix and `lang`/`name` key mismatches),
   so engine codes without a fallback profile (e.g. ja, is, km, lt, ml, eo)
   cannot yet be auto-detected even though explicit `language=` works.
