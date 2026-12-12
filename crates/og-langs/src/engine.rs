@@ -842,6 +842,7 @@ impl LanguageEngine {
             let rules_dir = lt_root.join(format!(
                 "pt/src/main/resources/org/languagetool/rules/pt/{variant_dir}"
             ));
+            let resolver = og_xml::RuleEntityResolver::from_lt_modules_root(&lt_root);
             for file in ["grammar.xml", "style.xml"] {
                 let path = rules_dir.join(file);
                 if !path.exists() {
@@ -849,7 +850,9 @@ impl LanguageEngine {
                 }
                 if let Ok(xml) = std::fs::read_to_string(&path) {
                     let compiler = XmlCompiler::new();
-                    if let Ok(rule_set) = compiler.compile_file(&xml) {
+                    if let Ok(rule_set) =
+                        compiler.compile_file_with_resolver(&xml, Some(&rules_dir), Some(&resolver))
+                    {
                         rules.extend(rule_set.rules.into_iter().map(|compiled| {
                             Arc::new(XmlPatternRule::with_spelling(
                                 compiled,
@@ -1323,6 +1326,7 @@ impl LanguageEngine {
                     Arc::new(og_rules::text_level_rules::EmptyLineRule::new()),
                     Arc::new(
                         og_rules::text_level_rules::PunctuationMarkAtParagraphEnd2Rule::new()
+                            .with_description("Falta de pontuação final no final do parágrafo")
                             .with_message("Adicione pontuação final ao fim do parágrafo."),
                     ),
                 ]);
@@ -3834,8 +3838,77 @@ mod tests {
             !pt_br_ids.contains(&"PT_AGREEMENT_REPLACE".to_string()),
             "pt-BR variant must not carry PT_AGREEMENT_REPLACE"
         );
+        assert!(
+            pt_pt_ids.contains(&"COM_OS_MELHORES_CUMPRIMENTOS".to_string()),
+            "pt-PT variant must carry COM_OS_MELHORES_CUMPRIMENTOS from pt-PT/style.xml"
+        );
         assert_eq!(pt_pt.language.code(), "pt-PT");
         assert_eq!(pt_br.language.code(), "pt-BR");
+    }
+
+    #[test]
+    fn portuguese_pt_variant_expands_ent_dependent_rules() {
+        let _release_guard = crate::release_guard();
+        let base = build_engine("pt").expect("pt base engine");
+        let pt_pt = base.portuguese_variant("pt-PT");
+        let mut request = og_core::CheckRequest::new(
+            "Ter em conta o facto do aluno saber.",
+            og_core::Language::PortuguesePt,
+        );
+        request.enabled_rules = vec!["CONTRAÇÃO_DO_DE_O_INFINITIVO_PT_PT".to_string()];
+        let result = pt_pt.check_with_request(&request);
+        let hits: Vec<&og_core::RuleMatch> = result
+            .matches
+            .iter()
+            .filter(|m| m.rule().id() == "CONTRAÇÃO_DO_DE_O_INFINITIVO_PT_PT")
+            .collect();
+        assert_eq!(
+            hits.len(),
+            1,
+            "the pt-PT variant must expand .ent entities (expressao_invariavel_com_DE) so the ent-dependent rule fires, got {:?}",
+            result
+                .matches
+                .iter()
+                .map(|m| m.rule().id())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!((hits[0].offset(), hits[0].length()), (15, 8));
+    }
+
+    #[test]
+    fn portuguese_paragraph_end_rule_has_pt_description_and_message() {
+        let _release_guard = crate::release_guard();
+        let engine = build_engine("pt").expect("pt base engine");
+        let rule = engine
+            .text_level_rules
+            .iter()
+            .find(|r| r.id() == "PUNCTUATION_PARAGRAPH_END2")
+            .expect("pt engine must carry PUNCTUATION_PARAGRAPH_END2");
+        assert_eq!(
+            rule.description(),
+            "Falta de pontuação final no final do parágrafo"
+        );
+        let text = "one two three four five six seven eight nine ten words end";
+        let mut sentence = AnalyzedSentence::new(text, 0, text.len());
+        let tokens: Vec<AnalyzedTokenReadings> = text
+            .split(' ')
+            .scan(0usize, |pos, piece| {
+                let start = text[*pos..].find(piece).map(|i| *pos + i).unwrap_or(*pos);
+                *pos = start + piece.len();
+                Some(AnalyzedTokenReadings::new(AnalyzedToken::new(
+                    piece,
+                    start,
+                    start + piece.len(),
+                )))
+            })
+            .collect();
+        sentence.set_tokens(tokens);
+        let matches = rule.match_text("", &[sentence]);
+        assert_eq!(matches.len(), 1);
+        assert_eq!(
+            matches[0].message(),
+            "Adicione pontuação final ao fim do parágrafo."
+        );
     }
 
     #[test]

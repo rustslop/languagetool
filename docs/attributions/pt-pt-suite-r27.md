@@ -1,10 +1,12 @@
 # pt-PT/grammar.xml example suite — entity-resolution closure and dispositions (round 27, lang-pt round 3)
 
-Generated 2026-10-28 on this round's uncommitted tree. Companion of
+Generated 2026-10-28 on this round's uncommitted tree; promoted from the
+pt-module-refresh module doc and refreshed 2026-12-12 (see the post-promotion section
+at the end — the numbers below are the dated r27 baseline). Companion of
 `docs/attributions/pt-grammar-suite-r25.md` (grammar.xml) and
 `docs/attributions/pt-style-suite-r26.md` (style.xml); family ids D1/D2/D3/E1/E2/Differential
 are defined there and reused unchanged. Every number below was produced this round by the
-commands in *Reproduction*.
+inline suite commands below.
 
 ## Headline
 
@@ -14,9 +16,10 @@ commands in *Reproduction*.
 | + `RuleEntityResolver` semantics ported in-module (`entity_resolution.rs`), main examples | **464/482 (96.3%)** | 18 (no_match 11 / fp 7) |
 | + antipattern examples evaluated at Java harness parity (593 raw → 3069 expanded) | main 464/482 + antipatterns 2860/3069 | **3324/3551 (93.6%) = 18 + 209** |
 
-All 227 failures are pinned accepted-excluded by rule in
+At the r27 baseline, all 227 failures were pinned accepted-excluded by rule in
 `pt_pt_suite.rs` (`ACCEPTED_EXCLUDED_MAIN`/`ACCEPTED_EXCLUDED_ANTIPATTERN`, asserted by the
-suite test) and attributed to the families below with first-hand evidence.
+suite test) and attributed to the families below with first-hand evidence — superseded by
+the post-promotion refresh at the end (0 main / 3 antipattern failures).
 
 Suite command (this round, all numbers above):
 
@@ -67,7 +70,7 @@ carries 52 `postag_regexp='no'` occurrences; they kill antipattern vetoes wholes
   `postag_regexp='no'` elements (`SENT_START`, `VMIP1S0`, `VMIP3S0`); probe on
   'Me sou responsável pelo relatório final.' shows the rule matching 'Me sou' (0..6) with no
   antipattern firing. Pinned structurally by
-  `pt_pt_antipatterns_carry_the_shared_postag_no_bug`.
+  `pt_pt_antipatterns_do_not_carry_the_shared_postag_no_bug`.
 
 ### D1 — dict contractions plus-joined/truncated, colon-chained postags never fire (88 carry it)
 
@@ -160,3 +163,45 @@ staged from git the rule matches the sentence identically (the only data-side re
 in it is 'uma' DI0FS0 → DI0FS0+Z0FS0, far outside the match window), and the veto's
 `postag='_PUNCT' postag_regexp='no'` element stays the documented E1 fingerprint — the r26
 simfix artifact already shows this exact example passing once E1 is fixed.
+
+## Post-promotion refresh (2026-12-12, LT submodule 2c9b51ea074)
+
+`RuleEntityResolver` is now promoted into og-xml (`crates/og-xml/src/entity_resolver.rs`:
+naive base join first, then — for `.ent` systemIds only — a resource dir derived from the
+`rules` ancestor of the base, then explicit resolver roots), with additive
+`parse_with_resolver` / `expand_entities_with_resolver` / `compile_file_with_resolver`
+overloads; the in-module `entity_resolution.rs` is deleted and the pt test harnesses use the
+shared loader. `engine.rs portuguese_variant` now compiles variant files with base +
+explicit `RuleEntityResolver::from_lt_modules_root(&lt_root)` (pt-PT and pt-BR
+entities expand in production; pt-AO/pt-MZ have no external entities). E1 is **FIXED
+(b5befda)** — `postag_regexp="no"`/`regexp="no"` compile as exact match (og-xml
+compiler.rs postag_source/exception paths, pinned by
+`regexp_no_and_postag_regexp_no_compile_as_exact_match`); the two tests that asserted the E1
+bug now assert its absence, and the Zaarpress antipattern veto fires (`new_matches == 0`).
+The pt paragraph-end bundle strings are both wired: `PunctuationMarkAtParagraphEnd2Rule`
+gained `description` +`with_description` (og-rules text_level_rules.rs) and the pt arm sets
+description "Falta de pontuação final no final do parágrafo" and message "Adicione pontuação
+final ao fim do parágrafo." (engine.rs), pinned by
+`portuguese_paragraph_end_rule_has_pt_description_and_message`.
+
+The pinned dict at this LT HEAD also expands contractions it previously truncated
+(measured: desses → SPS00:PD0MP000, daí → SPS00:RG, nele → SPS00:PP3MSN00, gênio →
+NCMS000, pipeline pequeno → AQ0MS0, retirar → VMN0000), and `pt_pt_residue_dict_evidence`
+was re-pinned to those readings. Raw `<example` counts moved with the submodule:
+grammar.xml 8162, style.xml 3429, pt-PT/grammar.xml 1089, pt-PT/style.xml 1080.
+
+Measured this refresh (release, `--ignored`, `--test-threads=1`):
+
+| suite | result | failures |
+|---|---|---|
+| pt-PT/grammar.xml (482 main + 3072 antipattern evaluated) | 3551/3554 (99.9%); main 482/482 | 3 antipattern: VERBO_HIFENIZADOR_VERBOS_2 (2), AO90_WEEKDAYS_CASING_PT_PT (1); 0 veto-overlap |
+| pt grammar.xml (5539 evaluated) | 5534/5539 (99.9%) | 5 no_match |
+| pt style.xml + antipatterns (1477 antipattern evaluated) | 3713/3713 (100.0%) | 0 |
+| predelta_diff (pre-delta staged files) | 2 passed | grammar current 5 / pre-delta 6, 0 new, 1 gone (PT_MULTITOKEN_SPELLING_TWO 'Michael Jodan.'); style 0/0 |
+
+`ACCEPTED_EXCLUDED_MAIN` is now empty and `ACCEPTED_EXCLUDED_ANTIPATTERN` is
+VERBO_HIFENIZADOR_VERBOS_2 (2) + AO90_WEEKDAYS_CASING_PT_PT (1), re-pinned from this run's
+actual output (the 3 failing examples are in `/tmp/test_failures_pt_pt_module.txt`). Fast
+tests this refresh: og-xml 209 passed, og-rules text_level_rules 41 passed, og-langs
+pt_module_refresh 18 passed (3 ignored), pt:: 161 passed (9 ignored), portuguese_ 10 passed
+(2 ignored).

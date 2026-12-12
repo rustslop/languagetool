@@ -1,3 +1,4 @@
+use crate::entity_resolver::RuleEntityResolver;
 use crate::parser::*;
 use crate::types::*;
 use rayon::prelude::*;
@@ -157,8 +158,17 @@ impl XmlCompiler {
         xml: &str,
         base_dir: Option<&std::path::Path>,
     ) -> Result<CompiledRuleSet, XmlParseError> {
+        self.compile_file_with_resolver(xml, base_dir, None)
+    }
+
+    pub fn compile_file_with_resolver(
+        &self,
+        xml: &str,
+        base_dir: Option<&std::path::Path>,
+        resolver: Option<&RuleEntityResolver>,
+    ) -> Result<CompiledRuleSet, XmlParseError> {
         let parser = XmlRuleParser::new();
-        let rule_file = parser.parse_with_base(xml, base_dir)?;
+        let rule_file = parser.parse_with_resolver(xml, base_dir, resolver)?;
 
         let mut compiled = CompiledRuleSet {
             rules: Vec::new(),

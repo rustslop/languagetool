@@ -1,6 +1,7 @@
 pub mod compiler;
 pub mod disambig_parser;
 pub mod disambig_types;
+pub mod entity_resolver;
 pub mod java_case_fold;
 pub mod java_perl_class;
 pub mod parser;
@@ -10,6 +11,7 @@ pub mod unifier;
 pub use compiler::*;
 pub use disambig_parser::*;
 pub use disambig_types::*;
+pub use entity_resolver::*;
 pub use parser::*;
 pub use types::*;
 
