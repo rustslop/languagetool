@@ -235,6 +235,10 @@ impl Rule for AsturianSpellerRule {
         MORFOLOGIK_RULE_AST
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         MORFOLOGIK_AST_DESCRIPTION
     }

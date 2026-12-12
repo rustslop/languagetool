@@ -1500,6 +1500,10 @@ impl Rule for GermanSpellerRule {
         &self.id
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Possible spelling mistake"
     }

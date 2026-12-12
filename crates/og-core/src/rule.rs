@@ -11,6 +11,9 @@ pub trait Rule: Send + Sync {
     fn is_picky(&self) -> bool {
         false
     }
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        false
+    }
     fn category(&self) -> Category {
         Category::new("MISC", "Miscellaneous")
     }
@@ -29,6 +32,9 @@ pub trait TextLevelRule: Send + Sync {
         true
     }
     fn is_picky(&self) -> bool {
+        false
+    }
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
         false
     }
     fn category(&self) -> Category {
@@ -102,6 +108,7 @@ mod tests {
         assert_eq!(rule.category().id().as_str(), "MISC");
         assert_eq!(rule.category().name(), "Miscellaneous");
         assert_eq!(rule.issue_type(), IssueType::Grammar);
+        assert!(!rule.is_dictionary_based_spelling_rule());
         assert!(
             rule.match_sentence(&AnalyzedSentence::new("", 0, 0))
                 .is_empty()
@@ -117,6 +124,7 @@ mod tests {
         assert!(!rule.is_picky());
         assert_eq!(rule.category().id().as_str(), "MISC");
         assert_eq!(rule.issue_type(), IssueType::Grammar);
+        assert!(!rule.is_dictionary_based_spelling_rule());
         assert!(rule.match_text("", &[]).is_empty());
     }
 }

@@ -104,6 +104,10 @@ impl Rule for DutchSpellerRule {
         MORFOLOGIK_RULE_NL_NL
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Mogelijke spelfout"
     }

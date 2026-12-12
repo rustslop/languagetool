@@ -116,6 +116,60 @@ fn percent_decode(input: &[u8]) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ConfigInfoParams {
+    pub language: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct WordParams {
+    pub word: Option<String>,
+    pub words: Option<String>,
+    pub mode: Option<String>,
+    pub dict: Option<String>,
+    pub dicts: Option<String>,
+    pub offset: Option<usize>,
+    pub limit: Option<usize>,
+}
+
+impl WordParams {
+    pub fn get_word(&self) -> Option<String> {
+        self.word
+            .as_deref()
+            .map(str::trim)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+    }
+
+    pub fn is_batch(&self) -> bool {
+        self.mode
+            .as_deref()
+            .is_some_and(|m| m.eq_ignore_ascii_case("batch"))
+    }
+
+    pub fn batch_words(&self) -> Vec<String> {
+        if !self.is_batch() {
+            return Vec::new();
+        }
+        self.words
+            .as_deref()
+            .map(|w| w.split_whitespace().map(str::to_string).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn or(self, other: WordParams) -> WordParams {
+        WordParams {
+            word: self.word.or(other.word),
+            words: self.words.or(other.words),
+            mode: self.mode.or(other.mode),
+            dict: self.dict.or(other.dict),
+            dicts: self.dicts.or(other.dicts),
+            offset: self.offset.or(other.offset),
+            limit: self.limit.or(other.limit),
+        }
+    }
+}
+
 pub struct MergedCheckParams(pub CheckParams);
 
 impl<S> FromRequest<S> for MergedCheckParams
@@ -292,6 +346,45 @@ mod tests {
         assert_eq!(map.get("key").map(String::as_str), Some("val"));
         assert_eq!(map.get("x").map(String::as_str), Some("1"));
         assert_eq!(map.get("skipped").map(String::as_str), Some(""));
+    }
+
+    #[test]
+    fn word_params_trim_word_and_merge_query_wins() {
+        let query: WordParams = serde_json::from_str(r#"{"word":" hello ","offset":2}"#).unwrap();
+        assert_eq!(query.get_word().as_deref(), Some("hello"));
+        let body: WordParams =
+            serde_json::from_str(r#"{"word":"body","limit":5,"dicts":"d1"}"#).unwrap();
+        let merged = query.or(body);
+        assert_eq!(merged.get_word().as_deref(), Some("hello"));
+        assert_eq!(merged.offset, Some(2));
+        assert_eq!(merged.limit, Some(5));
+        assert_eq!(merged.dicts.as_deref(), Some("d1"));
+        let blank: WordParams = serde_json::from_str(r#"{"word":"  "}"#).unwrap();
+        assert!(blank.get_word().is_none());
+    }
+
+    #[test]
+    fn word_params_batch_splits_on_whitespace() {
+        let params: WordParams =
+            serde_json::from_str(r#"{"mode":"batch","words":"alpha  beta\tgamma"}"#).unwrap();
+        assert!(params.is_batch());
+        assert_eq!(
+            params.batch_words(),
+            vec!["alpha".to_string(), "beta".to_string(), "gamma".to_string()]
+        );
+        let single: WordParams = serde_json::from_str(r#"{"word":"alpha"}"#).unwrap();
+        assert!(!single.is_batch());
+        assert!(single.batch_words().is_empty());
+        let upper: WordParams = serde_json::from_str(r#"{"mode":"BATCH","words":"a b"}"#).unwrap();
+        assert_eq!(upper.batch_words(), vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn config_info_params_language_is_optional() {
+        let params: ConfigInfoParams = serde_json::from_str("{}").unwrap();
+        assert!(params.language.is_none());
+        let params: ConfigInfoParams = serde_json::from_str(r#"{"language":"en-US"}"#).unwrap();
+        assert_eq!(params.language.as_deref(), Some("en-US"));
     }
 
     #[tokio::test]

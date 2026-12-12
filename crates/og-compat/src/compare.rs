@@ -224,7 +224,7 @@ pub fn compare_json_results(rust_json: &str, java_json: &str) -> Vec<ComparisonR
     compare_java_match_lists(&rust_as_java, &java_java_matches)
 }
 
-fn compare_java_match_lists(rust: &[JavaMatch], java: &[JavaMatch]) -> Vec<ComparisonResult> {
+pub fn compare_java_match_lists(rust: &[JavaMatch], java: &[JavaMatch]) -> Vec<ComparisonResult> {
     let mut results = Vec::new();
     let mut rust_matched: Vec<bool> = vec![false; rust.len()];
 
@@ -274,6 +274,30 @@ fn compare_java_match_lists(rust: &[JavaMatch], java: &[JavaMatch]) -> Vec<Compa
                         details: format!(
                             "Java: {:?}, Rust: {:?}",
                             java_match.replacements, rm.replacements
+                        ),
+                    });
+                    match_ok = false;
+                }
+
+                if rm.message != java_match.message {
+                    results.push(ComparisonResult {
+                        rule_id: java_match.rule_id.clone(),
+                        status: ComparisonStatus::MessageMismatch,
+                        details: format!("Java: {:?}, Rust: {:?}", java_match.message, rm.message),
+                    });
+                    match_ok = false;
+                }
+
+                if !rm.category.is_empty()
+                    && !java_match.category.is_empty()
+                    && rm.category != java_match.category
+                {
+                    results.push(ComparisonResult {
+                        rule_id: java_match.rule_id.clone(),
+                        status: ComparisonStatus::CategoryMismatch,
+                        details: format!(
+                            "Java: {:?}, Rust: {:?}",
+                            java_match.category, rm.category
                         ),
                     });
                     match_ok = false;
@@ -422,6 +446,41 @@ mod tests {
             results
                 .iter()
                 .any(|r| r.status == ComparisonStatus::ReplacementMismatch)
+        );
+    }
+
+    #[test]
+    fn test_compare_category_mismatch() {
+        let java = vec![make_java_match("RULE1", 5, 3, vec!["fix"])];
+        let mut rust_match = make_java_match("RULE1", 5, 3, vec!["fix"]);
+        rust_match.category = "STYLE".to_string();
+        let results = compare_java_match_lists(&[rust_match], &java);
+        assert!(
+            results
+                .iter()
+                .any(|r| r.status == ComparisonStatus::CategoryMismatch)
+        );
+    }
+
+    #[test]
+    fn test_compare_message_mismatch() {
+        let mut java_match = make_java_match("RULE1", 5, 3, vec!["fix"]);
+        java_match.message = "java message".to_string();
+        let mut rust_match = make_java_match("RULE1", 5, 3, vec!["fix"]);
+        rust_match.message = "rust message".to_string();
+        let results = compare_java_match_lists(&[rust_match], &[java_match.clone()]);
+        assert!(
+            results
+                .iter()
+                .any(|r| r.status == ComparisonStatus::MessageMismatch)
+        );
+        let mut empty = make_java_match("RULE1", 5, 3, vec!["fix"]);
+        empty.message = String::new();
+        let results = compare_java_match_lists(&[empty], &[java_match]);
+        assert!(
+            results
+                .iter()
+                .any(|r| r.status == ComparisonStatus::MessageMismatch)
         );
     }
 
@@ -623,7 +682,9 @@ mod tests {
     #[test]
     fn compare_json_results_passes_identical_output() {
         let rust_json = rust_match_json("RULE1", 5, 3, &["fix"]);
-        let java_json = java_matches_json(&[make_java_match("RULE1", 5, 3, vec!["fix"])]);
+        let mut java_match = make_java_match("RULE1", 5, 3, vec!["fix"]);
+        java_match.message = "some message".to_string();
+        let java_json = java_matches_json(&[java_match]);
         let results = compare_json_results(&rust_json, &java_json);
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].status, ComparisonStatus::Pass);
@@ -702,7 +763,9 @@ mod tests {
                 }
             ]
         }"#;
-        let java_json = java_matches_json(&[make_java_match("RULE1", 5, 3, vec![])]);
+        let mut java_match = make_java_match("RULE1", 5, 3, vec![]);
+        java_match.message = "m".to_string();
+        let java_json = java_matches_json(&[java_match]);
         let results = compare_json_results(rust_json, &java_json);
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].status, ComparisonStatus::Pass);
@@ -711,7 +774,9 @@ mod tests {
     #[test]
     fn compare_json_results_flags_offset_and_replacement_mismatch() {
         let rust_json = rust_match_json("RULE1", 9, 3, &["other"]);
-        let java_json = java_matches_json(&[make_java_match("RULE1", 5, 3, vec!["fix"])]);
+        let mut java_match = make_java_match("RULE1", 5, 3, vec!["fix"]);
+        java_match.message = "some message".to_string();
+        let java_json = java_matches_json(&[java_match]);
         let results = compare_json_results(&rust_json, &java_json);
         let statuses: Vec<ComparisonStatus> = results.iter().map(|r| r.status.clone()).collect();
         assert_eq!(

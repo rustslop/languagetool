@@ -106,6 +106,10 @@ impl Rule for SpellingCheckRule {
         &self.id
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Possible spelling mistake"
     }
@@ -362,6 +366,7 @@ mod tests {
         assert_eq!(rule.description(), "Possible spelling mistake");
         assert_eq!(rule.category().name(), "Possible Typo");
         assert_eq!(rule.issue_type(), IssueType::Misspelling);
+        assert!(rule.is_dictionary_based_spelling_rule());
     }
 
     #[test]

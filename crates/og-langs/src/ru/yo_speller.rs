@@ -84,6 +84,10 @@ impl Rule for RussianYoSpellerRule {
         "MORFOLOGIK_RULE_RU_RU_YO"
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Проверка орфографии. Только «Ё» (экспериментальное правило)."
     }

@@ -25,6 +25,7 @@ pub struct CheckRequest {
     pub level: Option<String>,
     pub picky: bool,
     pub run_all_rules: bool,
+    pub user_words: Vec<String>,
 }
 
 impl CheckRequest {
@@ -40,6 +41,7 @@ impl CheckRequest {
             level: None,
             picky: false,
             run_all_rules: false,
+            user_words: Vec::new(),
         }
     }
 
@@ -108,6 +110,42 @@ impl CheckRequest {
         }
         !(picky_tagged && self.level_is_default())
     }
+}
+
+pub fn is_spelling_rule_id(id: &str) -> bool {
+    id == "SPELLING_RULE"
+        || id.starts_with("MORFOLOGIK_RULE")
+        || id.starts_with("HUNSPELL")
+        || id.ends_with("_SPELLING_RULE")
+        || id.ends_with("_SPELLER_RULE")
+}
+
+fn suppress_user_word_spelling_matches(
+    matches: Vec<RuleMatch>,
+    text: &str,
+    user_words: &[String],
+) -> Vec<RuleMatch> {
+    let mut words: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for word in user_words {
+        words.insert(word.clone());
+        words.insert(word.to_lowercase());
+    }
+    matches
+        .into_iter()
+        .filter(|m| {
+            if !is_spelling_rule_id(m.rule().id()) {
+                return true;
+            }
+            let start = m.offset();
+            let Some(end) = start.checked_add(m.length()) else {
+                return true;
+            };
+            let Some(span) = text.get(start..end) else {
+                return true;
+            };
+            !(words.contains(span) || words.contains(&span.to_lowercase()))
+        })
+        .collect()
 }
 
 pub trait SentenceTokenizer: Send + Sync {
@@ -263,7 +301,11 @@ impl Checker {
         text: &str,
         sentence_ranges: &[SentenceRange],
         request: &CheckRequest,
-    ) -> (Vec<AnalyzedSentence>, Vec<RuleMatch>, std::collections::HashSet<String>) {
+    ) -> (
+        Vec<AnalyzedSentence>,
+        Vec<RuleMatch>,
+        std::collections::HashSet<String>,
+    ) {
         use rayon::prelude::*;
 
         let has_cat_filters = request.has_category_filters();
@@ -271,7 +313,9 @@ impl Checker {
             .rules
             .iter()
             .enumerate()
-            .filter(|(_, rule)| Self::sentence_rule_enabled(request, rule.as_ref(), has_cat_filters))
+            .filter(|(_, rule)| {
+                Self::sentence_rule_enabled(request, rule.as_ref(), has_cat_filters)
+            })
             .map(|(index, _)| index)
             .collect();
 
@@ -318,7 +362,11 @@ impl Checker {
         text: &str,
         sentence_ranges: &[SentenceRange],
         request: &CheckRequest,
-    ) -> (Vec<AnalyzedSentence>, Vec<RuleMatch>, std::collections::HashSet<String>) {
+    ) -> (
+        Vec<AnalyzedSentence>,
+        Vec<RuleMatch>,
+        std::collections::HashSet<String>,
+    ) {
         let mut all_matches: Vec<RuleMatch> = Vec::new();
         let mut analyzed_sentences = Vec::new();
         let mut enabled_rule_ids: std::collections::HashSet<String> =
@@ -436,6 +484,11 @@ impl Checker {
                 crate::match_filters::clean_overlapping_filter(all_matches, text, language_filter);
         }
         all_matches = language_filter.filter_rule_matches_after_overlapping(all_matches, text);
+
+        if !request.user_words.is_empty() {
+            all_matches =
+                suppress_user_word_spelling_matches(all_matches, text, &request.user_words);
+        }
 
         let sentence_ranges_json: Vec<Vec<usize>> = sentence_ranges
             .iter()
@@ -1100,6 +1153,7 @@ mod check_flow_tests {
         assert!(request.level.is_none());
         assert!(!request.picky);
         assert!(!request.run_all_rules);
+        assert!(request.user_words.is_empty());
         assert!(request.category_enabled("ANY"));
         assert!(!request.has_category_filters());
 
@@ -1114,6 +1168,90 @@ mod check_flow_tests {
         assert!(!request.category_enabled("STYLE"));
         assert!(request.category_enabled("GRAMMAR"));
         assert!(request.has_category_filters());
+    }
+
+    #[test]
+    fn empty_user_words_leaves_matches_byte_identical() {
+        let checker = Checker::new()
+            .with_word_tokenizer(Arc::new(WordSplit))
+            .with_clean_overlapping_matches(false)
+            .add_rule(FixedRule::on("MORFOLOGIK_RULE_EN_US"))
+            .add_rule(FixedRule::on("GRAMMAR_RULE"));
+        let baseline = checker.check(&CheckRequest::new("teh hello", Language::English));
+        let mut empty = CheckRequest::new("teh hello", Language::English);
+        empty.user_words = Vec::new();
+        let explicit = checker.check(&empty);
+        assert_eq!(
+            serde_json::to_string(&baseline.matches).unwrap(),
+            serde_json::to_string(&explicit.matches).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_string(&baseline.extended_sentence_ranges).unwrap(),
+            serde_json::to_string(&explicit.extended_sentence_ranges).unwrap()
+        );
+        assert_eq!(
+            ids(&baseline),
+            vec![
+                "GRAMMAR_RULE",
+                "GRAMMAR_RULE",
+                "MORFOLOGIK_RULE_EN_US",
+                "MORFOLOGIK_RULE_EN_US"
+            ]
+        );
+    }
+
+    #[test]
+    fn user_words_suppress_only_spelling_matches_for_exact_and_lowercase() {
+        let checker = Checker::new()
+            .with_word_tokenizer(Arc::new(WordSplit))
+            .with_clean_overlapping_matches(false)
+            .add_rule(FixedRule::on("MORFOLOGIK_RULE_EN_US"))
+            .add_rule(FixedRule::on("FR_SPELLING_RULE"))
+            .add_rule(FixedRule::on("GRAMMAR_RULE"));
+        let mut request = CheckRequest::new("teh Hello world", Language::English);
+        request.user_words = vec!["teh".to_string(), "hello".to_string()];
+        let result = checker.check(&request);
+        assert_eq!(
+            ids(&result),
+            vec![
+                "FR_SPELLING_RULE",
+                "GRAMMAR_RULE",
+                "GRAMMAR_RULE",
+                "GRAMMAR_RULE",
+                "MORFOLOGIK_RULE_EN_US"
+            ]
+        );
+        let mut request = CheckRequest::new("teh hello", Language::English);
+        request.user_words = vec!["other".to_string()];
+        let result = checker.check(&request);
+        assert_eq!(ids(&result).len(), 6);
+    }
+
+    #[test]
+    fn user_words_suppress_hunspell_and_german_speller_rules() {
+        assert!(is_spelling_rule_id("HUNSPELL_RULE"));
+        assert!(is_spelling_rule_id("AUSTRIAN_GERMAN_SPELLER_RULE"));
+        assert!(is_spelling_rule_id("SWISS_GERMAN_SPELLER_RULE"));
+        assert!(is_spelling_rule_id("HUNSPELL_RULE_AR"));
+        assert!(is_spelling_rule_id("HUNSPELL_NO_SUGGEST_RULE"));
+        let checker = Checker::new()
+            .with_word_tokenizer(Arc::new(WordSplit))
+            .with_clean_overlapping_matches(false)
+            .add_rule(FixedRule::on("HUNSPELL_RULE"))
+            .add_rule(FixedRule::on("AUSTRIAN_GERMAN_SPELLER_RULE"))
+            .add_rule(FixedRule::on("GRAMMAR_RULE"));
+        let mut request = CheckRequest::new("teh hello", Language::English);
+        request.user_words = vec!["teh".to_string()];
+        let result = checker.check(&request);
+        assert_eq!(
+            ids(&result),
+            vec![
+                "AUSTRIAN_GERMAN_SPELLER_RULE",
+                "GRAMMAR_RULE",
+                "GRAMMAR_RULE",
+                "HUNSPELL_RULE"
+            ]
+        );
     }
 
     #[test]
@@ -1615,8 +1753,10 @@ mod parallel_sentence_stage_tests {
 
         let serial_sentences: Vec<String> =
             serial_sentences.iter().map(|s| format!("{s:?}")).collect();
-        let parallel_sentences: Vec<String> =
-            parallel_sentences.iter().map(|s| format!("{s:?}")).collect();
+        let parallel_sentences: Vec<String> = parallel_sentences
+            .iter()
+            .map(|s| format!("{s:?}"))
+            .collect();
         assert_eq!(
             serial_sentences, parallel_sentences,
             "{name}: analyzed sentences differ"
@@ -1665,7 +1805,10 @@ mod parallel_sentence_stage_tests {
             .iter()
             .map(|m| (m.rule().id(), m.offset()))
             .collect();
-        assert_eq!(actual, expected, "sentence-major, then rule registration order");
+        assert_eq!(
+            actual, expected,
+            "sentence-major, then rule registration order"
+        );
     }
 
     #[test]
@@ -1673,7 +1816,10 @@ mod parallel_sentence_stage_tests {
         let checker = checker();
         let request = CheckRequest::new("", Language::English);
         let ranges = checker.split_sentences("");
-        assert!(ranges.is_empty(), "the empty text yields no sentence ranges");
+        assert!(
+            ranges.is_empty(),
+            "the empty text yields no sentence ranges"
+        );
         assert_stage_parity(&checker, "zero_sentences", &request);
         let (sentences, matches, ids) = checker.check_sentences_parallel("", &ranges, &request);
         assert!(sentences.is_empty());

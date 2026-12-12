@@ -195,6 +195,10 @@ impl Rule for MalayalamSpellerRule {
         MORFOLOGIK_RULE_ML_IN
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         MORFOLOGIK_ML_DESCRIPTION
     }

@@ -12,7 +12,7 @@ pub mod token;
 
 pub use analyzed::*;
 pub use category::*;
-pub use checker::{CheckRequest, Checker, SentenceRange};
+pub use checker::{CheckRequest, Checker, SentenceRange, is_spelling_rule_id};
 pub use document::*;
 pub use issue_type::*;
 pub use language::*;

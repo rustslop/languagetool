@@ -159,6 +159,17 @@ impl Rule for XmlPatternRule {
     }
 }
 
+pub struct RuleInfo {
+    pub id: String,
+    pub description: String,
+    pub category_id: String,
+    pub category_name: String,
+    pub issue_type: String,
+    pub is_default_on: bool,
+    pub is_text_level: bool,
+    pub is_dictionary_based_spelling: bool,
+}
+
 pub struct LanguageEngine {
     language: Language,
     rules: Vec<Arc<dyn Rule>>,
@@ -1981,6 +1992,42 @@ impl LanguageEngine {
         self.rules.len()
     }
 
+    pub fn rule_infos(&self) -> Vec<RuleInfo> {
+        let mut infos: Vec<RuleInfo> = self
+            .rules
+            .iter()
+            .map(|rule| {
+                let category = rule.category();
+                RuleInfo {
+                    id: rule.id().to_string(),
+                    description: rule.description().to_string(),
+                    category_id: category.id().as_str().to_string(),
+                    category_name: category.name().to_string(),
+                    issue_type: rule.issue_type().as_str().to_string(),
+                    is_default_on: rule.is_default_on(),
+                    is_text_level: false,
+                    is_dictionary_based_spelling: rule.is_dictionary_based_spelling_rule()
+                        || og_core::is_spelling_rule_id(rule.id()),
+                }
+            })
+            .collect();
+        infos.extend(self.text_level_rules.iter().map(|rule| {
+            let category = rule.category();
+            RuleInfo {
+                id: rule.id().to_string(),
+                description: rule.description().to_string(),
+                category_id: category.id().as_str().to_string(),
+                category_name: category.name().to_string(),
+                issue_type: rule.issue_type().as_str().to_string(),
+                is_default_on: rule.is_default_on(),
+                is_text_level: true,
+                is_dictionary_based_spelling: rule.is_dictionary_based_spelling_rule()
+                    || og_core::is_spelling_rule_id(rule.id()),
+            }
+        }));
+        infos
+    }
+
     pub fn rule_ids(&self) -> Vec<&str> {
         self.rules.iter().map(|r| r.id()).collect()
     }
@@ -2410,7 +2457,22 @@ pub fn find_lt_core_resource_dir() -> Option<PathBuf> {
     None
 }
 
+fn lt_root_from_env_value(root: &Path) -> Option<PathBuf> {
+    let probe = root.join("en/src/main/resources/org/languagetool/resource/en");
+    if probe.is_dir() {
+        Some(root.canonicalize().unwrap_or_else(|_| root.to_path_buf()))
+    } else {
+        None
+    }
+}
+
 pub fn find_lt_resource_dir() -> Option<PathBuf> {
+    if let Ok(root) = std::env::var("OG_LT_RESOURCE_ROOT")
+        && !root.is_empty()
+        && let Some(resolved) = lt_root_from_env_value(Path::new(&root))
+    {
+        return Some(resolved);
+    }
     let candidates = [
         PathBuf::from("languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool/languagetool-language-modules"),
@@ -4638,6 +4700,90 @@ mod tests {
         assert!(gb_ids.iter().any(|i| i == "MORFOLOGIK_RULE_EN_GB"));
         assert!(!gb_ids.iter().any(|i| i == "MORFOLOGIK_RULE_EN_US"));
         assert_eq!(gb.language().code(), "en-GB");
+    }
+
+    #[test]
+    fn rule_infos_cover_sentence_and_text_level_rules_in_order() {
+        let mut engine = LanguageEngine::new(Language::English);
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+        <rules lang="en">
+            <category id="GRAMMAR" name="Grammar">
+                <rule id="TEST_RULE" name="Test">
+                    <pattern>
+                        <token>their</token>
+                    </pattern>
+                    <message>Did you mean there?</message>
+                </rule>
+            </category>
+        </rules>"#;
+        engine.load_xml_rules(xml).unwrap();
+        let text_rule: Arc<dyn TextLevelRule> =
+            Arc::new(og_rules::text_level_rules::MultipleWhitespaceRule::new());
+        engine.add_text_level_rule(text_rule);
+        let infos = engine.rule_infos();
+        assert_eq!(infos.len(), 2);
+        assert_eq!(infos[0].id, "TEST_RULE");
+        assert_eq!(infos[0].category_id, "GRAMMAR");
+        assert_eq!(infos[0].category_name, "Grammar");
+        assert!(!infos[0].issue_type.is_empty());
+        assert!(!infos[0].is_text_level);
+        assert!(!infos[0].is_dictionary_based_spelling);
+        assert!(infos[1].is_text_level);
+        assert_eq!(infos[1].id, engine.text_level_rule_ids()[0]);
+    }
+
+    #[test]
+    fn rule_infos_marks_german_spelling_rules_as_dictionary_based() {
+        let mut engine = LanguageEngine::new(Language::German);
+        let speller = Arc::new(og_spell::GermanSpeller::new(
+            Arc::new(og_spell::Dictionary::new()),
+            Path::new("nonexistent-de-resources"),
+            None,
+            None,
+            "de-DE",
+        ));
+        engine.add_rule(Arc::new(og_spell::GermanSpellerRule::new(
+            Arc::clone(&speller),
+            "MORFOLOGIK_RULE_DE_DE",
+        )));
+        engine.add_rule(Arc::new(og_spell::GermanSpellerRule::new(
+            speller,
+            "AUSTRIAN_GERMAN_SPELLER_RULE",
+        )));
+        let infos = engine.rule_infos();
+        let german: Vec<_> = infos
+            .iter()
+            .filter(|i| {
+                matches!(
+                    i.id.as_str(),
+                    "MORFOLOGIK_RULE_DE_DE" | "AUSTRIAN_GERMAN_SPELLER_RULE"
+                )
+            })
+            .collect();
+        assert_eq!(german.len(), 2);
+        assert!(
+            german.iter().all(|i| i.is_dictionary_based_spelling),
+            "German spelling rules must be dictionary-based"
+        );
+    }
+
+    #[test]
+    fn lt_root_from_env_value_requires_the_en_probe_dir() {
+        let root = std::env::temp_dir().join(format!(
+            "og_lt_root_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let probe = root.join("en/src/main/resources/org/languagetool/resource/en");
+        assert!(lt_root_from_env_value(&root).is_none());
+        std::fs::create_dir_all(&probe).unwrap();
+        let resolved = lt_root_from_env_value(&root).expect("valid lt root");
+        assert_eq!(resolved, root.canonicalize().unwrap());
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(lt_root_from_env_value(&root).is_none());
     }
 
     #[test]

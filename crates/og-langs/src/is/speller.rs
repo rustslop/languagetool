@@ -96,6 +96,10 @@ impl Rule for IcelandicSpellerRule {
         HUNSPELL_NO_SUGGEST_RULE
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Possible spelling mistake (without suggestions)"
     }
