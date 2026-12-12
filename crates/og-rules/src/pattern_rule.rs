@@ -3253,12 +3253,14 @@ impl PatternRuleEngine {
             | "org.languagetool.rules.de.NewYearDateFilter"
             | "org.languagetool.rules.fr.NewYearDateFilter"
             | "org.languagetool.rules.es.NewYearDateFilter"
-            | "org.languagetool.rules.pt.NewYearDateFilter" => {
+            | "org.languagetool.rules.pt.NewYearDateFilter"
+            | "org.languagetool.rules.ca.NewYearDateFilter" => {
                 let lang = match filter.class.as_str() {
                     c if c.contains(".de.") => DateLang::De,
                     c if c.contains(".fr.") => DateLang::Fr,
                     c if c.contains(".es.") => DateLang::Es,
                     c if c.contains(".pt.") => DateLang::Pt,
+                    c if c.contains(".ca.") => DateLang::Ca,
                     _ => DateLang::En,
                 };
                 self.apply_new_year_date_filter(&filter.args, matched_texts, lang, rm)
@@ -3439,7 +3441,7 @@ impl PatternRuleEngine {
 
     fn parse_filter_args(&self, args: &str, matched_texts: &[String]) -> HashMap<String, String> {
         let mut result = HashMap::new();
-        for part in args.split_whitespace() {
+        for part in args.split_ascii_whitespace() {
             if let Some((key, val)) = part.split_once(':') {
                 let resolved = if let Some(rest) = val.strip_prefix('\\') {
                     if let Ok(idx) = rest.parse::<usize>() {
@@ -3472,7 +3474,7 @@ impl PatternRuleEngine {
         matched_texts: &[String],
     ) -> HashMap<&'a str, String> {
         let mut result = HashMap::new();
-        for part in args.split_whitespace() {
+        for part in args.split_ascii_whitespace() {
             let Some((key, val)) = part.split_once(':') else {
                 continue;
             };
@@ -6848,7 +6850,11 @@ mod tests {
             }
         }
 
-        assert!(compiled.len() > 10, "expected broad coverage, got {}", compiled.len());
+        assert!(
+            compiled.len() > 10,
+            "expected broad coverage, got {}",
+            compiled.len()
+        );
         for t in &compiled {
             assert_invariants(t);
         }
@@ -7056,6 +7062,33 @@ mod tests {
         assert_eq!(compile_and_match(xml, "7 de octubre de 2014").len(), 0);
         assert_eq!(compile_and_match(xml, "7 de diciembre de 2013").len(), 0);
         assert_eq!(compile_and_match(xml, "7 de oct de 2013").len(), 1);
+    }
+
+    #[test]
+    fn ca_new_year_date_filter_uses_catalan_months() {
+        set_test_date_hack(true);
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+        <rules lang="ca">
+            <rule id="T_CA_NEWYEAR" name="any nou">
+                <pattern>
+                    <token regexp="yes">\d\d?</token>
+                    <token>de</token>
+                    <token regexp="yes">octubre|oct|desembre|març|gener</token>
+                    <token>de</token>
+                    <marker><token regexp="yes">\d\d\d\d</token></marker>
+                </pattern>
+                <filter class="org.languagetool.rules.ca.NewYearDateFilter" args="year:\5 month:\3 day:\1"/>
+                <message>Ha començat un any nou. ¿Volíeu dir <suggestion>{realYear}</suggestion>?</message>
+            </rule>
+        </rules>"#;
+        let matches = compile_and_match(xml, "7 de octubre de 2013");
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].replacements()[0].value(), "2014");
+        assert_eq!(compile_and_match(xml, "7 de octubre de 2014").len(), 0);
+        assert_eq!(compile_and_match(xml, "7 de desembre de 2013").len(), 0);
+        assert_eq!(compile_and_match(xml, "7 de oct de 2013").len(), 1);
+        assert_eq!(parse_month_for(DateLang::Ca, "març"), 3);
+        assert_eq!(parse_month_for(DateLang::Ca, "gener"), 1);
     }
 
     #[test]
