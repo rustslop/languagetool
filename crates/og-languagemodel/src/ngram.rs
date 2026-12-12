@@ -1243,7 +1243,10 @@ mod tests {
         fs::write(&path, "a\t1\nb\t2\nc\t3\n").unwrap();
         let lookup = SortedTsvLookup::open(&path).unwrap();
         assert_eq!(
-            lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed),
+            lookup
+                .stats
+                .disk_reads
+                .load(std::sync::atomic::Ordering::Relaxed),
             0,
             "opening must not read the file"
         );
@@ -1253,7 +1256,11 @@ mod tests {
         assert!(lookup.first_line.get().is_some());
         assert!(lookup.index.get().is_some());
         assert!(
-            lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed) > 0,
+            lookup
+                .stats
+                .disk_reads
+                .load(std::sync::atomic::Ordering::Relaxed)
+                > 0,
             "the first get does the deferred reads"
         );
         cleanup_dir(&dir);
@@ -1276,16 +1283,24 @@ mod tests {
         assert_eq!(lookup.get("k0000450"), Some(451));
         let entries = lookup.index.get().unwrap();
         assert!(entries.len() >= 2, "expected a multi-entry index");
-        let reads_before = lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed);
+        let reads_before = lookup
+            .stats
+            .disk_reads
+            .load(std::sync::atomic::Ordering::Relaxed);
         let serves_before = lookup
             .stats
             .block_line_serves
             .load(std::sync::atomic::Ordering::Relaxed);
-        let keys = ["k0000000", "k0012345", "k0044999", "a0000000", "zzzzzzz", "k000"];
+        let keys = [
+            "k0000000", "k0012345", "k0044999", "a0000000", "zzzzzzz", "k000",
+        ];
         for key in keys {
             let _ = lookup.get(key);
         }
-        let reads_after = lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed);
+        let reads_after = lookup
+            .stats
+            .disk_reads
+            .load(std::sync::atomic::Ordering::Relaxed);
         let serves_after = lookup
             .stats
             .block_line_serves

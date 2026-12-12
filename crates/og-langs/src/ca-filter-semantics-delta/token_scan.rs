@@ -42,11 +42,28 @@ pub fn get_position(
     pattern_tokens: &[&AnalyzedTokenReadings],
     rm_from: usize,
 ) -> Option<usize> {
+    get_position_inner(from_str, pattern_tokens, rm_from, true)
+}
+
+pub fn get_position_without_sent_start(
+    from_str: &str,
+    pattern_tokens: &[&AnalyzedTokenReadings],
+    rm_from: usize,
+) -> Option<usize> {
+    get_position_inner(from_str, pattern_tokens, rm_from, false)
+}
+
+fn get_position_inner(
+    from_str: &str,
+    pattern_tokens: &[&AnalyzedTokenReadings],
+    rm_from: usize,
+    skip_sent_start: bool,
+) -> Option<usize> {
     let one_based: isize = if from_str.starts_with("marker") {
         let mut i = 0usize;
         while i < pattern_tokens.len()
             && (pattern_tokens[i].token().start() < rm_from
-                || pattern_tokens[i].is_sentence_start())
+                || (skip_sent_start && pattern_tokens[i].is_sentence_start()))
         {
             i += 1;
         }

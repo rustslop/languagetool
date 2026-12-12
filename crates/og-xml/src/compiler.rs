@@ -475,12 +475,13 @@ impl XmlCompiler {
         // Per-token invariants that used to be recomputed on every match
         // predicate call in og-rules. All three are pure functions of the
         // stored fields below, so results are identical by construction.
-        let text_norm = text_value.as_deref().and_then(|t| {
-            match crate::unifier::normalize_apostrophes(t) {
-                std::borrow::Cow::Owned(norm) => Some(norm),
-                std::borrow::Cow::Borrowed(_) => None,
-            }
-        });
+        let text_norm =
+            text_value
+                .as_deref()
+                .and_then(|t| match crate::unifier::normalize_apostrophes(t) {
+                    std::borrow::Cow::Owned(norm) => Some(norm),
+                    std::borrow::Cow::Borrowed(_) => None,
+                });
         let backref_marker = token.match_no.map(|no| format!("\\{no}"));
         CompiledPatternToken {
             unify_neutral: token.unify_neutral,
@@ -590,10 +591,8 @@ impl XmlCompiler {
         } else {
             None
         };
-        let matches_unknown = postag_matches_unknown(
-            compiled_postag_re.as_ref(),
-            compiled_postag_fancy.as_ref(),
-        );
+        let matches_unknown =
+            postag_matches_unknown(compiled_postag_re.as_ref(), compiled_postag_fancy.as_ref());
         CompiledException {
             text: exc.text.clone(),
             compiled_regexp: compiled_re.clone(),
@@ -1503,7 +1502,10 @@ mod tests {
         // Inherit true with raw field false: if compile_fancy had read the raw
         // token field, HELLO would match; the threaded value forbids it.
         let inherited = compiler.compile_token_with_default(&lookbehind_token(false, false), true);
-        let re = inherited.compiled_regexp_fancy.as_ref().expect("fancy regex");
+        let re = inherited
+            .compiled_regexp_fancy
+            .as_ref()
+            .expect("fancy regex");
         assert!(re.is_match("hello").unwrap());
         assert!(!re.is_match("HELLO").unwrap());
     }

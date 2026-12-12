@@ -685,7 +685,10 @@ mod tests {
                     let case = format!("({a:?}, {b:?}, max={max}, exact={exact})");
                     let capped = levenshtein_distance_capped(&a_chars, &b, max, &mut scratch);
                     // A capped result is either exact or the cutoff sentinel.
-                    assert!(capped == exact || capped == max + 1, "{case}: capped={capped}");
+                    assert!(
+                        capped == exact || capped == max + 1,
+                        "{case}: capped={capped}"
+                    );
                     if exact <= max {
                         assert_eq!(capped, exact, "{case}");
                     } else {
@@ -721,7 +724,10 @@ mod tests {
         // Latin-1 in the query take the DP, the rest the kernel — and the
         // kernel is checked in the exact regime, not only on cutoffs.
         assert!(kernel_checks > 3000, "kernel checks: {kernel_checks}");
-        assert!(kernel_exact > 1000, "kernel exact-regime checks: {kernel_exact}");
+        assert!(
+            kernel_exact > 1000,
+            "kernel exact-regime checks: {kernel_exact}"
+        );
         assert!(fallback_checks > 300, "fallback checks: {fallback_checks}");
         assert!(scratch.myers_calls > 0);
     }
@@ -761,19 +767,31 @@ mod tests {
     fn capped_dispatches_block_sized_latin1_queries_to_the_kernel() {
         let mut scratch = LevenshteinScratch::default();
         let query: Vec<char> = "café".chars().collect();
-        assert_eq!(levenshtein_distance_capped(&query, "cafe", 2, &mut scratch), 1);
+        assert_eq!(
+            levenshtein_distance_capped(&query, "cafe", 2, &mut scratch),
+            1
+        );
         assert_eq!(scratch.myers_calls, 1);
         // Same query again: the table is reused, the kernel still runs.
-        assert_eq!(levenshtein_distance_capped(&query, "café", 2, &mut scratch), 0);
+        assert_eq!(
+            levenshtein_distance_capped(&query, "café", 2, &mut scratch),
+            0
+        );
         assert_eq!(scratch.myers_calls, 2);
 
         // Longer than one block: the DP.
         let long: Vec<char> = "a".repeat(65).chars().collect();
         let long_b = format!("{}b", "a".repeat(64));
-        assert_eq!(levenshtein_distance_capped(&long, &long_b, 2, &mut scratch), 1);
+        assert_eq!(
+            levenshtein_distance_capped(&long, &long_b, 2, &mut scratch),
+            1
+        );
         // A query char beyond Latin-1: the DP.
         let exotic: Vec<char> = "café日".chars().collect();
-        assert_eq!(levenshtein_distance_capped(&exotic, "cafe日", 2, &mut scratch), 1);
+        assert_eq!(
+            levenshtein_distance_capped(&exotic, "cafe日", 2, &mut scratch),
+            1
+        );
         // An empty query: the DP's empty-input path.
         assert_eq!(levenshtein_distance_capped(&[], "abc", 2, &mut scratch), 3);
         assert_eq!(scratch.myers_calls, 2);
@@ -786,7 +804,10 @@ mod tests {
         assert!(levenshtein_distance_capped(&hello, "hellooooo", 2, &mut scratch) > 2);
         assert!(levenshtein_distance_capped(&hello, "world", 2, &mut scratch) > 2);
         // Cap 4 admits the distance: it must come back exact.
-        assert_eq!(levenshtein_distance_capped(&hello, "world", 4, &mut scratch), 4);
+        assert_eq!(
+            levenshtein_distance_capped(&hello, "world", 4, &mut scratch),
+            4
+        );
     }
 
     #[test]

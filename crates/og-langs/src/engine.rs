@@ -4313,15 +4313,28 @@ mod tests {
         );
         let result = engine.check("la casa és gran.");
         let ids: Vec<&str> = result.matches.iter().map(|m| m.rule().id()).collect();
-        assert_eq!(
-            ids,
-            vec!["CA_SPLIT_WORDS"],
-            "with the manual added.txt dictionary every common word stays UNKNOWN so \
-             CA_MULTITOKEN_SPELLING_FOUR fires pre-filter exactly like the module pipeline, \
-             but Catalan.java:303 gives CA_SPLIT_WORDS 30 over the -95 of \
-             Catalan.java:522-523, so the ca overlap resolution keeps only CA_SPLIT_WORDS: \
-             {ids:?}"
-        );
+        let ca_dict_present = crate::ca::tagger::ca_resource_dir()
+            .map(|dir| dir.join("ca-ES.dict").exists())
+            .unwrap_or(false);
+        if ca_dict_present {
+            assert_eq!(
+                ids,
+                vec!["UPPERCASE_SENTENCE_START", "TOTS_ELS_DIACRITICS"],
+                "with ca-ES.dict loaded the common words are tagged, so \
+                 CA_MULTITOKEN_SPELLING_FOUR and CA_SPLIT_WORDS do not fire and the \
+                 overlap resolution keeps the sentence-start and diacritics rules: {ids:?}"
+            );
+        } else {
+            assert_eq!(
+                ids,
+                vec!["CA_SPLIT_WORDS"],
+                "with the manual added.txt dictionary every common word stays UNKNOWN so \
+                 CA_MULTITOKEN_SPELLING_FOUR fires pre-filter exactly like the module pipeline, \
+                 but Catalan.java:303 gives CA_SPLIT_WORDS 30 over the -95 of \
+                 Catalan.java:522-523, so the ca overlap resolution keeps only CA_SPLIT_WORDS: \
+                 {ids:?}"
+            );
+        }
         let result = engine.check("Aix\u{f2} \u{e9}s (impossible. ");
         let brackets: Vec<_> = result
             .matches

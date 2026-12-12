@@ -48,7 +48,8 @@ use super::simple_replace_lemmas::matched_lemma_and_postag;
 use super::suppress_misspelled::is_misspelled;
 use super::text_to_number::accept_rule_match as text_to_number_accept;
 use super::token_scan::{
-    composite_postag, get_position, is_match_at_sentence_start, pattern_slice,
+    composite_postag, get_position, get_position_without_sent_start, is_match_at_sentence_start,
+    pattern_slice,
 };
 use super::verb_classifier::is_intransitive;
 use super::verb_synthesizer::{VerbSynthesizer, adjust_postag_to_lemma};
@@ -1059,6 +1060,60 @@ fn token_scan_get_position_marker_numeric_and_bounds() {
         Some(1),
         "the SENT_START token is consumed by the marker scan"
     );
+}
+
+#[test]
+fn advanced_synthesizer_marker_at_offset_zero_keeps_sent_start_window() {
+    let (text, tokens) = build(&[
+        spec("fet", &[("fer", "VMP00SM")]),
+        spec("efectiu", &[("efectiu", "AQ0MS0")]),
+        spec(".", &[]),
+    ]);
+    let r = refs(&tokens);
+    let head_slice = pattern_slice(&r, &[0, 1, 2]);
+    let from = tokens[1].token().start();
+    assert_eq!(from, 0);
+    assert_eq!(get_position("marker", head_slice, from), Some(1));
+    assert_eq!(
+        get_position_without_sent_start("marker", head_slice, from),
+        Some(0)
+    );
+    assert_eq!(
+        get_position_without_sent_start("marker1", head_slice, from),
+        Some(1)
+    );
+    assert_eq!(
+        get_position_without_sent_start("marker2", head_slice, from),
+        Some(2)
+    );
+    assert_eq!(
+        get_position_without_sent_start("marker3", head_slice, from),
+        None
+    );
+    assert_eq!(
+        get_position_without_sent_start("2", head_slice, from),
+        Some(1)
+    );
+    let rm = match_with_replacements("R", from, 3, &text, &["{suggestion} efectiu"]);
+    let synth = |lemma: &str, postag: &str| {
+        assert_eq!((lemma, postag), ("fer", "VMP00SM"));
+        vec!["feu".to_string()]
+    };
+    let out = advanced_accept(
+        &rm,
+        &r[0..=2],
+        &AdvancedArgs {
+            postag_select: "V.P.*",
+            lemma_select: "V.P.*",
+            postag_from: "marker1",
+            lemma_from: "marker1",
+            new_lemma: "",
+            postag_replace: None,
+        },
+        &synth,
+    )
+    .expect("kept");
+    assert_eq!(replacement_values(&out), vec!["feu efectiu".to_string()]);
 }
 
 #[test]

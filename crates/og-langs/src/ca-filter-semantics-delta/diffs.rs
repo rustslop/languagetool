@@ -84,7 +84,9 @@ fn previous_snake(arena: &[PathNode], idx: usize) -> Option<usize> {
     if node.bootstrap {
         return None;
     }
-    if !node.snake && let Some(prev) = node.prev {
+    if !node.snake
+        && let Some(prev) = node.prev
+    {
         return previous_snake(arena, prev);
     }
     Some(idx)

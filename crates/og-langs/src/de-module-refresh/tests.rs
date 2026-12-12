@@ -103,9 +103,9 @@ fn leerzeichen_rulegroup_compiles_into_two_sub_rules_with_their_examples() {
     );
     assert_eq!(
         mw.examples[0].corrections,
-        vec!["("],
-        "the job-ad incorrect example corrects the '(' to ' (' (XML attribute \
-         normalization trims the suggestion like in Java)"
+        vec![" ("],
+        "the job-ad incorrect example corrects the '(' to ' (' (the leading space is \
+         the missing-space suggestion itself, kept verbatim like the runtime suggestion)"
     );
 }
 

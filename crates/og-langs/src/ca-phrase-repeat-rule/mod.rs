@@ -955,18 +955,38 @@ mod tests {
         ];
 
         #[test]
-        fn java_incorrect_sentences_are_dict_starved() {
+        fn java_incorrect_sentences_follow_the_loaded_dictionary() {
             let _release_guard = crate::release_guard();
+            let dict_present = crate::ca::tagger::ca_resource_dir()
+                .map(|dir| dir.join("ca-ES.dict").exists())
+                .unwrap_or(false);
             for (text, java_suggestion) in INCORRECT {
                 let matches = matches_for(text);
-                assert_eq!(
-                    matches.len(),
-                    0,
-                    "{text}: Java flags the repetition suggesting '{java_suggestion}' \
-                     (CatalanPhraseRepeatRuleTest.java:99-105); with the ca tagger limited to \
-                     added.txt every content token is isPosTagUnknown and the pattern \
-                     exceptions veto the match - flips to Java parity when ca-ES.dict lands"
-                );
+                if dict_present {
+                    assert_eq!(
+                        matches.len(),
+                        1,
+                        "{text}: with ca-ES.dict loaded Java flags the repetition \
+                         suggesting '{java_suggestion}' (CatalanPhraseRepeatRuleTest.java:99-105)"
+                    );
+                    assert_eq!(
+                        matches[0]
+                            .replacements()
+                            .first()
+                            .map(|r| r.value().to_string()),
+                        Some(java_suggestion.to_string()),
+                        "{text}: the suggestion is the Java repetition '{java_suggestion}'"
+                    );
+                } else {
+                    assert_eq!(
+                        matches.len(),
+                        0,
+                        "{text}: Java flags the repetition suggesting '{java_suggestion}' \
+                         (CatalanPhraseRepeatRuleTest.java:99-105); with the ca tagger limited to \
+                         added.txt every content token is isPosTagUnknown and the pattern \
+                         exceptions veto the match"
+                    );
+                }
             }
         }
     }

@@ -3,8 +3,8 @@ use og_core::{AnalyzedTokenReadings, RuleMatch, SuggestedReplacement};
 use super::ca_adapt::adapt_suggestion_ca;
 use super::noun_to_verb::get_verb_from_noun;
 use super::token_scan::{
-    composite_postag, get_position, is_all_uppercase_word, is_capitalized_word, select_reading,
-    uppercase_first_char,
+    composite_postag, get_position_without_sent_start, is_all_uppercase_word, is_capitalized_word,
+    select_reading, uppercase_first_char,
 };
 
 pub struct AdvancedArgs<'a> {
@@ -35,10 +35,14 @@ pub fn accept_rule_match(
     {
         return Some(rm.clone());
     }
-    let Some(lemma_from) = get_position(lemma_from_str, pattern_tokens, rm.offset()) else {
+    let Some(lemma_from) =
+        get_position_without_sent_start(lemma_from_str, pattern_tokens, rm.offset())
+    else {
         return Some(rm.clone());
     };
-    let Some(postag_from) = get_position(postag_from, pattern_tokens, rm.offset()) else {
+    let Some(postag_from) =
+        get_position_without_sent_start(postag_from, pattern_tokens, rm.offset())
+    else {
         return Some(rm.clone());
     };
     let (lemma, original_postag) = select_reading(pattern_tokens[lemma_from], lemma_select);

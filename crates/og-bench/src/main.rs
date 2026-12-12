@@ -117,7 +117,9 @@ fn time_ngram_lookups(iters: usize) -> Result<f64, String> {
                  DiskLanguageModel::shared_for_language(\"en\"), as the engine resolves it"
             );
             if model.get_count(&["the"]) == 0 {
-                eprintln!("og-bench: ngram: WARNING: \"the\" has no count; the data looks incomplete");
+                eprintln!(
+                    "og-bench: ngram: WARNING: \"the\" has no count; the data looks incomplete"
+                );
             }
         }
         NgramSource::Synthetic(dir) => eprintln!(

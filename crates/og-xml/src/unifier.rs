@@ -1024,9 +1024,23 @@ mod tests {
     fn reading_pos_matches_supports_regex_fancy_and_unknown_forms() {
         let tags = vec!["ART:DEF:NOM:SIN:MAS".to_string()];
         let plain = std::sync::Arc::new(regex::Regex::new(".*:NOM.*").unwrap());
-        assert!(reading_pos_matches("", Some(&plain), None, false, &tags, false));
+        assert!(reading_pos_matches(
+            "",
+            Some(&plain),
+            None,
+            false,
+            &tags,
+            false
+        ));
         let unknown_re = std::sync::Arc::new(regex::Regex::new("UNKNOWN").unwrap());
-        assert!(reading_pos_matches("", Some(&unknown_re), None, true, &[], true));
+        assert!(reading_pos_matches(
+            "",
+            Some(&unknown_re),
+            None,
+            true,
+            &[],
+            true
+        ));
         assert!(!reading_pos_matches(
             "",
             Some(&unknown_re),
@@ -1037,7 +1051,14 @@ mod tests {
         ));
 
         let fancy = std::sync::Arc::new(fancy_regex::Regex::new(".*:(NOM|AKK).*").unwrap());
-        assert!(reading_pos_matches("", None, Some(&fancy), false, &tags, false));
+        assert!(reading_pos_matches(
+            "",
+            None,
+            Some(&fancy),
+            false,
+            &tags,
+            false
+        ));
         let fancy_unknown = std::sync::Arc::new(fancy_regex::Regex::new("^UNKNOWN$").unwrap());
         assert!(reading_pos_matches(
             "",
