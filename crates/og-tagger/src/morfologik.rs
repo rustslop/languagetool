@@ -1516,7 +1516,8 @@ pub fn shared_synth_dictionary(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
-    let key = resource_dir.join(format!("{dict_stem}.dict"));
+    let raw_key = resource_dir.join(format!("{dict_stem}.dict"));
+    let key = std::fs::canonicalize(&raw_key).unwrap_or(raw_key);
     let mut guard = cache.lock().unwrap();
     if let Some(dict) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(dict);
@@ -1664,9 +1665,7 @@ mod tests {
 
     #[test]
     fn arabic_synth_lookup_decodes_suffix_encoded_forms() {
-        let dir = std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar");
         let Some(dict) = SynthDictionary::load(
             &dir.join("arabic_synth.dict"),
             &dir.join("arabic_synth.info"),
@@ -1699,22 +1698,12 @@ mod tests {
     }
 
     fn dict_path() -> Option<std::path::PathBuf> {
-        [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-            "languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de"), std::path::PathBuf::from("languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de")].into_iter()
         .find(|p| p.join("german.dict").exists())
     }
 
     fn lang_dir(lang: &str, file: &str) -> Option<std::path::PathBuf> {
-        [
-            format!("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}"),
-            format!("languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}"),
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}")), std::path::PathBuf::from(format!("languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}")), std::path::PathBuf::from(format!("../../languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}"))].into_iter()
         .find(|p| p.join(file).exists())
     }
 
@@ -1849,12 +1838,7 @@ mod tests {
     #[test]
     fn italian_fsa5_lookups_match_the_java_tagger_test() {
         let _guard = DICT_TEST_LOCK.lock().unwrap();
-        let dir = [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it",
-            "languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        let dir = [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it"), std::path::PathBuf::from("languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it")].into_iter()
         .find(|p| p.join("italian.dict").exists());
         let dir = match dir {
             Some(d) => d,
@@ -1930,12 +1914,7 @@ mod tests {
     #[test]
     fn decodes_prefix_and_suffix_encoded_lemmas() {
         let _guard = DICT_TEST_LOCK.lock().unwrap();
-        let dir = [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl",
-            "languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        let dir = [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl"), std::path::PathBuf::from("languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl")].into_iter()
         .find(|p| p.join("polish.dict").exists());
         let dir = match dir {
             Some(d) => d,
@@ -1971,12 +1950,7 @@ mod tests {
     #[test]
     fn decodes_koi8_r_suffix_encoded_lemmas() {
         let _guard = DICT_TEST_LOCK.lock().unwrap();
-        let dir = [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru",
-            "languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        let dir = [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"), std::path::PathBuf::from("languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru")].into_iter()
         .find(|p| p.join("russian.dict").exists());
         let dir = match dir {
             Some(d) => d,
@@ -2034,12 +2008,7 @@ mod tests {
     #[test]
     fn loads_cfsa1_version_cfsa_dict() {
         let _guard = DICT_TEST_LOCK.lock().unwrap();
-        let dir = [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ast/src/main/resources/org/languagetool/resource/ast",
-            "languagetool/languagetool-language-modules/ast/src/main/resources/org/languagetool/resource/ast",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        let dir = [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ast/src/main/resources/org/languagetool/resource/ast"), std::path::PathBuf::from("languagetool/languagetool-language-modules/ast/src/main/resources/org/languagetool/resource/ast"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/ast/src/main/resources/org/languagetool/resource/ast")].into_iter()
         .find(|p| p.join("asturian.dict").exists());
         let dir = match dir {
             Some(d) => d,
@@ -2070,12 +2039,7 @@ mod tests {
     #[test]
     fn slovak_v6_prefix_dict_lookups_match_slovak_tagger_test() {
         let _guard = DICT_TEST_LOCK.lock().unwrap();
-        let dir = [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk",
-            "languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        let dir = [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk"), std::path::PathBuf::from("languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk")].into_iter()
         .find(|p| p.join("slovak.dict").exists());
         let dir = match dir {
             Some(d) => d,

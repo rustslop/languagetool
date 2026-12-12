@@ -1236,12 +1236,12 @@ mod hybrid_tests {
 
     fn fr_resource_dir() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../languagetool/languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr")
+            .join("../../languagetool/languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr")
     }
 
     fn core_resource_dir() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
-            "../../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         )
     }
 
@@ -1294,7 +1294,7 @@ mod hybrid_tests {
 
     fn lang_resource_dir(code: &str) -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
-            "../../../languagetool/languagetool-language-modules/{code}/src/main/resources/org/languagetool/resource/{code}"
+            "../../languagetool/languagetool-language-modules/{code}/src/main/resources/org/languagetool/resource/{code}"
         ))
     }
 
@@ -1369,7 +1369,7 @@ mod hybrid_tests {
 
     fn en_resource_dir() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
-            "../../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+            "../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
         )
     }
 

@@ -206,7 +206,8 @@ fn bundled_profile_dirs() -> Vec<PathBuf> {
     [
         PathBuf::from("lang-profiles"),
         PathBuf::from("../lang-profiles"),
-        PathBuf::from("/home/agent/opengrammar-rs/lang-profiles"),
+        PathBuf::from("../../lang-profiles"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../lang-profiles"),
     ]
     .into_iter()
     .filter(|p| p.is_dir())

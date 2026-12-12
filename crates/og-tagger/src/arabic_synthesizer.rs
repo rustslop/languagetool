@@ -182,9 +182,7 @@ mod tests {
     use crate::arabic_tagger::get_flag;
 
     fn resource_dir() -> std::path::PathBuf {
-        std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar",
-        )
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar")
     }
 
     #[test]

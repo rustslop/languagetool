@@ -2056,8 +2056,9 @@ fn shared_german_spelling_support(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(hit) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(hit) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(hit);
     }
     let mut support = og_rules::spelling_support::SpellingSupport::new_for_language(
@@ -2072,7 +2073,7 @@ fn shared_german_spelling_support(
         support = support.with_german_rule_speller(filter_speller);
     }
     let support = std::sync::Arc::new(support);
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&support));
+    guard.insert(key, Arc::downgrade(&support));
     Some(support)
 }
 
@@ -2087,8 +2088,9 @@ fn shared_german_rule_speller(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(hit) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(hit) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(hit);
     }
     let country = if resource_dir.join("hunspell/de_DE.aff").exists() {
@@ -2107,7 +2109,7 @@ fn shared_german_rule_speller(
         base.with_shared_data(dict.clone(), country)
             .with_hunspell_core(std::sync::Arc::new(checker)),
     );
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&speller));
+    guard.insert(key, Arc::downgrade(&speller));
     Some(speller)
 }
 
@@ -2123,8 +2125,9 @@ fn shared_german_speller(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(hit) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(hit) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(hit);
     }
     let speller = Arc::new(og_spell::GermanSpeller::new(
@@ -2134,7 +2137,7 @@ fn shared_german_speller(
         tagger,
         "de-DE",
     ));
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&speller));
+    guard.insert(key, Arc::downgrade(&speller));
     Some(speller)
 }
 
@@ -2143,8 +2146,9 @@ fn shared_german_speller_dictionary(resource_dir: &Path) -> Option<Arc<og_spell:
         std::sync::Mutex<std::collections::HashMap<PathBuf, std::sync::Weak<og_spell::Dictionary>>>,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(dict) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(dict) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(dict);
     }
     let shared = og_tagger::german_tagger::shared_german_dictionary(resource_dir);
@@ -2171,7 +2175,7 @@ fn shared_german_speller_dictionary(resource_dir: &Path) -> Option<Arc<og_spell:
         return None;
     }
     let dict = Arc::new(dict);
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&dict));
+    guard.insert(key, Arc::downgrade(&dict));
     Some(dict)
 }
 
@@ -2437,7 +2441,34 @@ pub(crate) fn engine_build_guard() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+fn lt_core_resource_dir_from_modules_root(root: &Path) -> PathBuf {
+    let parent = root.parent().unwrap_or_else(|| Path::new(""));
+    parent.join("languagetool-core/src/main/resources/org/languagetool/resource")
+}
+
+fn resolved_lt_core_dir(dir: &Path) -> Option<PathBuf> {
+    if dir.join("segment.srx").is_file() || dir.is_dir() {
+        Some(dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()))
+    } else {
+        None
+    }
+}
+
 pub fn find_lt_core_resource_dir() -> Option<PathBuf> {
+    if let Ok(root) = std::env::var("OG_LT_CORE_RESOURCE_ROOT")
+        && !root.is_empty()
+        && let Some(resolved) = resolved_lt_core_dir(Path::new(&root))
+    {
+        return Some(resolved);
+    }
+    if let Ok(root) = std::env::var("OG_LT_RESOURCE_ROOT")
+        && !root.is_empty()
+        && let Some(resolved_root) = lt_root_from_env_value(Path::new(&root))
+        && let Some(resolved) =
+            resolved_lt_core_dir(&lt_core_resource_dir_from_modules_root(&resolved_root))
+    {
+        return Some(resolved);
+    }
     let candidates = [
         PathBuf::from(
             "languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
@@ -2446,12 +2477,15 @@ pub fn find_lt_core_resource_dir() -> Option<PathBuf> {
             "../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         ),
         PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+        ),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         ),
     ];
     for candidate in &candidates {
-        if candidate.exists() {
-            return candidate.canonicalize().ok();
+        if let Some(resolved) = resolved_lt_core_dir(candidate) {
+            return Some(resolved);
         }
     }
     None
@@ -2476,9 +2510,11 @@ pub fn find_lt_resource_dir() -> Option<PathBuf> {
     let candidates = [
         PathBuf::from("languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool/languagetool-language-modules"),
+        PathBuf::from("../../languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool-language-modules"),
         PathBuf::from("../../languagetool-language-modules"),
-        PathBuf::from("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules"),
     ];
     for candidate in &candidates {
         if candidate.exists() {
@@ -2512,6 +2548,31 @@ mod tests {
 
     fn build_engine(code: &str) -> Option<std::sync::Arc<LanguageEngine>> {
         LanguageEngine::shared_for_code(code)
+    }
+
+    #[test]
+    fn lt_core_dir_derives_from_modules_root() {
+        let root = Path::new("/some/checkout/languagetool/languagetool-language-modules");
+        assert_eq!(
+            lt_core_resource_dir_from_modules_root(root),
+            Path::new(
+                "/some/checkout/languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            ),
+        );
+        let relative = Path::new("languagetool/languagetool-language-modules");
+        assert_eq!(
+            lt_core_resource_dir_from_modules_root(relative),
+            Path::new(
+                "languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            ),
+        );
+    }
+
+    #[test]
+    fn resolved_lt_core_dir_probes_segment_srx_and_dir() {
+        assert!(resolved_lt_core_dir(Path::new("/nonexistent-lt-core-dir-xyz")).is_none());
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(resolved_lt_core_dir(manifest).is_some());
     }
 
     #[test]

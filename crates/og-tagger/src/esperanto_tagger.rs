@@ -387,11 +387,11 @@ mod tests {
 
     fn eo_resource_dir() -> Option<std::path::PathBuf> {
         [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo",
-            "languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo",
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo"),
+            std::path::PathBuf::from("languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo"),
+
         ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        .into_iter()
         .find(|p| p.join("manual-tagger.txt").exists())
     }
 
@@ -499,11 +499,11 @@ mod suffix_tests {
 
     fn tagger() -> EsperantoTagger {
         let dir = [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo",
-            "languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo",
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo"),
+            std::path::PathBuf::from("languagetool/languagetool-language-modules/eo/src/main/resources/org/languagetool/resource/eo"),
+
         ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        .into_iter()
         .find(|p| p.join("manual-tagger.txt").exists())
         .expect("eo resources");
         EsperantoTagger::from_resource_dir(&dir).expect("tagger loads")

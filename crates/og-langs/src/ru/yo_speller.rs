@@ -180,9 +180,7 @@ mod tests {
     use super::*;
 
     fn resource_dir() -> std::path::PathBuf {
-        std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru",
-        )
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru")
     }
 
     #[test]

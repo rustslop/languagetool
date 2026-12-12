@@ -5069,9 +5069,7 @@ fn russian_resource_dir() -> Option<std::path::PathBuf> {
         std::path::PathBuf::from(
             "../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru",
         ),
-        std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru",
-        ),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"),
     ]
     .into_iter()
     .find(|p| p.join("russian.dict").exists())
@@ -9150,12 +9148,11 @@ mod tests {
     }
 
     fn synth_engine(module: &str) -> Option<PatternRuleEngine> {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules",
-        )
-        .join(module)
-        .join("src/main/resources/org/languagetool/resource")
-        .join(module);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules")
+            .join(module)
+            .join("src/main/resources/org/languagetool/resource")
+            .join(module);
         let synth = std::sync::Arc::new(crate::postponed_adjective::LangSynthesizer::for_language(
             &dir, module,
         )?);
@@ -11287,13 +11284,13 @@ mod tests {
 
     #[test]
     fn test_indexed_rules_performance() {
-        let grammar_path = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/grammar.xml";
-        if !std::path::Path::new(grammar_path).exists() {
+        let grammar_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/grammar.xml");
+        if !grammar_path.exists() {
             eprintln!("Skipping benchmark: grammar.xml not found");
             return;
         }
 
-        let xml = std::fs::read_to_string(grammar_path).unwrap();
+        let xml = std::fs::read_to_string(&grammar_path).unwrap();
         let compiler = og_xml::compiler::XmlCompiler::new();
         let rule_set = compiler.compile_file(&xml).unwrap();
         let rules: Vec<&og_xml::compiler::CompiledRule> = rule_set.rules.iter().collect();
@@ -12659,10 +12656,8 @@ mod shared_engine_semantics_tests {
 
     #[test]
     fn postag_backreference_matches_synthesized_transformed_form() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it",
-        );
-        let Some(synth) = crate::postponed_adjective::LangSynthesizer::for_language(dir, "it")
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it");
+        let Some(synth) = crate::postponed_adjective::LangSynthesizer::for_language(&dir, "it")
         else {
             eprintln!("Skipping: Italian synth dictionary not present");
             return;

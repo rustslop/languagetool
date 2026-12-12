@@ -4,9 +4,13 @@ use og_xml::compiler::XmlCompiler;
 use std::path::PathBuf;
 
 fn grammar_path() -> PathBuf {
-    PathBuf::from(
-        "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
-    )
+    crate::es::es_rules_dir()
+        .map(|dir| dir.join("grammar.xml"))
+        .unwrap_or_else(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                "../../languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
+            )
+        })
 }
 
 pub fn dump(text: &str) {

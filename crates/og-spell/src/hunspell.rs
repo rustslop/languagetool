@@ -859,9 +859,8 @@ mod tests {
     use super::*;
 
     fn de_checker() -> Option<HunspellChecker> {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell");
         HunspellChecker::load(&dir.join("de_DE.aff"), &dir.join("de_DE.dic"))
     }
 

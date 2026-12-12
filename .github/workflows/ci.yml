@@ -96,6 +96,7 @@ jobs:
           git -C languagetool sparse-checkout set --no-cone \
             '/languagetool-language-modules/*/src/main/resources/**' \
             '/languagetool-core/src/main/resources/**' \
+            '/languagetool-language-modules/fr/src/main/java/org/languagetool/language/French.java' \
             '/COPYING.txt'
           git -C languagetool fetch --quiet --depth 1 origin "${LT_FROZEN_REF}"
           git -C languagetool checkout --quiet FETCH_HEAD
@@ -111,4 +112,6 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Run workspace tests
+        env:
+          OG_LT_RESOURCE_ROOT: ${{ github.workspace }}/languagetool/languagetool-language-modules
         run: RUST_TEST_THREADS=4 cargo test --workspace --locked

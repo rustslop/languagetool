@@ -966,12 +966,22 @@ impl OpenNlpEnglishChunker {
         SHARED
             .get_or_init(|| {
                 let candidates = [
-                    "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-                    "languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+                    std::path::PathBuf::from(
+                        "languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+                    ),
+                    std::path::PathBuf::from(
+                        "../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+                    ),
+                    std::path::PathBuf::from(
+                        "../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+                    ),
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                        "../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+                    ),
                 ];
                 candidates
                     .iter()
-                    .find_map(|p| Self::from_resource_dir(Path::new(p)))
+                    .find_map(|p| Self::from_resource_dir(p.as_path()))
             })
             .as_ref()
     }
@@ -1150,12 +1160,7 @@ mod tests {
     fn resource_dir() -> Option<&'static std::path::Path> {
         static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
         DIR.get_or_init(|| {
-            [
-                "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-                "languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-            ]
-            .iter()
-            .map(std::path::PathBuf::from)
+            [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en"), std::path::PathBuf::from("languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en")].into_iter()
             .find(|p| p.join("en-chunker.model").exists())
         })
         .as_deref()
@@ -1460,10 +1465,8 @@ mod opennlp_docs_parity_tests {
     use super::*;
 
     fn chunker() -> OpenNlpEnglishChunker {
-        let resource_dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-        );
-        OpenNlpEnglishChunker::from_resource_dir(resource_dir).expect("opennlp models")
+        let resource_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en");
+        OpenNlpEnglishChunker::from_resource_dir(&resource_dir).expect("opennlp models")
     }
 
     #[test]

@@ -427,14 +427,33 @@ pub fn prepare_line_for_speller(variant: SpellerVariant, line_original: &str) ->
 fn german_verb_dictionary() -> Option<std::sync::Arc<og_tagger::morfologik::MorfologikDictionary>> {
     static DIR: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
     let dir = DIR.get_or_init(|| {
-        [
+        let mut candidates = Vec::new();
+        if let Ok(root) = std::env::var("OG_LT_RESOURCE_ROOT")
+            && !root.is_empty()
+        {
+            candidates.push(
+                std::path::PathBuf::from(root)
+                    .join("de/src/main/resources/org/languagetool/resource/de"),
+            );
+        }
+        candidates.push(std::path::PathBuf::from(
             "languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
+        ));
+        candidates.push(std::path::PathBuf::from(
             "../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
-        .find(|p| p.join("german.dict").is_file())
+        ));
+        candidates.push(std::path::PathBuf::from(
+            "../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
+        ));
+        candidates.push(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                "../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
+            ),
+        );
+        candidates
+            .into_iter()
+            .find(|p| p.join("german.dict").is_file())
+            .and_then(|p| std::fs::canonicalize(&p).ok().or(Some(p)))
     });
     dir.as_ref()
         .and_then(|d| og_tagger::german_tagger::shared_german_dictionary(d))
@@ -863,10 +882,8 @@ mod tests {
     }
     #[test]
     fn dictionary_from_dir_loads_the_decoded_dict() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-        );
-        let dict = SpellingSupport::dictionary_from_dir(dir).expect("decoded dict loads");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en");
+        let dict = SpellingSupport::dictionary_from_dir(&dir).expect("decoded dict loads");
         assert!(dict.contains("go"));
         assert!(
             SpellingSupport::dictionary_from_dir(std::path::Path::new("/nonexistent")).is_none()
@@ -875,26 +892,22 @@ mod tests {
 
     #[test]
     fn new_for_language_wires_variants_and_multitoken_data() {
-        let en = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-        );
-        let core = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+        let en = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en");
+        let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         );
         let dict = std::sync::Arc::new(Dictionary::new());
-        let en_support = SpellingSupport::new_for_language(dict, core, en, "en");
+        let en_support = SpellingSupport::new_for_language(dict, &core, &en, "en");
         let _ = en_support.multitoken_suggestions("zzz", false);
         let base = SpellingSupport::new_for_language(
             std::sync::Arc::new(Dictionary::new()),
-            core,
-            en,
+            &core,
+            &en,
             "xx",
         );
         assert!(base.multitoken_suggestions("zzz", false).is_empty());
-        let de = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-        );
-        let words = german_hunspell_words(de);
+        let de = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de");
+        let words = german_hunspell_words(&de);
         assert!(!words.is_empty());
         assert!(german_hunspell_words(std::path::Path::new("/nonexistent")).is_empty());
     }
@@ -968,20 +981,18 @@ mod tests {
 
     #[test]
     fn german_hunspell_words_extend_the_rule_dictionary() {
-        let de = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
+        let de = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de");
+        let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         );
-        let core = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool-core/src/main/resources/org/languagetool/resource",
-        );
-        let words = german_hunspell_words(de);
+        let words = german_hunspell_words(&de);
         let Some(first) = words.first() else {
             return;
         };
         let support = SpellingSupport::new_for_language(
             std::sync::Arc::new(Dictionary::new()),
-            core,
-            de,
+            &core,
+            &de,
             "de",
         );
         assert!(

@@ -1243,23 +1243,26 @@ mod tests {
 
     #[test]
     fn pt_subjunctive_entity_regex_has_no_interior_newline() {
-        let base = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
-        );
-        let alt = std::path::Path::new(
-            "languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
-        );
-        let dir = if base.join("grammar.xml").is_file() {
-            base
-        } else if alt.join("grammar.xml").is_file() {
-            alt
-        } else {
+        let candidates = [
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt"),
+            std::path::PathBuf::from(
+                "../../languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
+            ),
+            std::path::PathBuf::from(
+                "languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
+            ),
+        ];
+        let Some(dir) = candidates
+            .into_iter()
+            .find(|p| p.join("grammar.xml").is_file())
+        else {
             eprintln!("Skipping: pt grammar.xml not present");
             return;
         };
         let xml = std::fs::read_to_string(dir.join("grammar.xml")).expect("read grammar.xml");
         let rule_set = XmlCompiler::new()
-            .compile_file_with_base(&xml, Some(dir))
+            .compile_file_with_base(&xml, Some(&dir))
             .expect("compile pt grammar.xml");
         let espera = rule_set
             .rules

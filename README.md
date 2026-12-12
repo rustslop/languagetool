@@ -97,13 +97,18 @@ in this order:
    through to the default candidates without panicking.
 2. `languagetool/languagetool-language-modules`
 3. `../languagetool/languagetool-language-modules`
-4. `../languagetool-language-modules`
-5. `../../languagetool-language-modules`
-6. `/home/agent/opengrammar-rs/languagetool/languagetool-language-modules`
+4. `../../languagetool/languagetool-language-modules`
+5. `../languagetool-language-modules`
+6. `../../languagetool-language-modules`
+7. The `og-langs` manifest-relative `../../languagetool/languagetool-language-modules`
 
-Known gap: the core-resource lookup (`find_lt_core_resource_dir()`) still
-uses only its default candidates and ignores `OG_LT_RESOURCE_ROOT`
-(follow-up).
+`find_lt_core_resource_dir()` now also honours the environment: it first
+checks the optional `OG_LT_CORE_RESOURCE_ROOT`, then derives the core
+resource dir as the sibling `languagetool-core/` of a valid
+`OG_LT_RESOURCE_ROOT` modules root, then falls back to CWD-relative
+`../../languagetool/languagetool-core/...` and manifest-relative
+candidates. `og-test-runner` resolves resources through these finders
+rather than any hardcoded host path.
 
 ### Frozen upstream revision
 

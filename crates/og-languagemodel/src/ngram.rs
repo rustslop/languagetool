@@ -711,7 +711,8 @@ fn find_ngram_dir() -> Option<PathBuf> {
     let candidates = [
         PathBuf::from("ngram-data"),
         PathBuf::from("../ngram-data"),
-        PathBuf::from("/home/agent/opengrammar-rs/ngram-data"),
+        PathBuf::from("../../ngram-data"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ngram-data"),
     ];
     candidates.into_iter().find(|p| p.exists())
 }
@@ -722,9 +723,15 @@ pub type SharedModel = Arc<dyn LanguageModel>;
 mod tests {
     use super::*;
 
+    fn extracted_dir(lang: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../ngram-data/extracted")
+            .join(lang)
+    }
+
     #[test]
     fn tsv_lookups_stay_correct_under_concurrent_reads() {
-        let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/de");
+        let dir = extracted_dir("de");
         if !dir.join("1grams.tsv").exists() {
             eprintln!("Skipping: extracted German ngram data not present");
             return;
@@ -768,7 +775,7 @@ mod tests {
 
     #[test]
     fn german_extracted_index_lookups() {
-        let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/de");
+        let dir = extracted_dir("de");
         if !dir.join("1grams.tsv").exists() {
             eprintln!("Skipping: extracted German ngram data not present");
             return;
@@ -790,7 +797,7 @@ mod tests {
     #[test]
     fn shared_model_resolves_extracted_dirs_per_language() {
         for lang in ["en", "de"] {
-            let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted").join(lang);
+            let dir = extracted_dir(lang);
             if !dir.join("1grams.tsv").exists() {
                 eprintln!("Skipping {lang}: extracted ngram data not present");
                 continue;
@@ -804,7 +811,7 @@ mod tests {
 
     #[test]
     fn english_extracted_index_lookups() {
-        let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/en");
+        let dir = extracted_dir("en");
         if !dir.join("2grams.tsv").exists() {
             eprintln!("Skipping: extracted English ngram data not present");
             return;

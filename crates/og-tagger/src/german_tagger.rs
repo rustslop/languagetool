@@ -885,7 +885,8 @@ pub fn shared_german_dictionary(dir: &Path) -> Option<Arc<MorfologikDictionary>>
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
-    let key = dir.join("german.dict");
+    let raw_key = dir.join("german.dict");
+    let key = std::fs::canonicalize(&raw_key).unwrap_or(raw_key);
     let mut guard = cache.lock().unwrap();
     if let Some(dict) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(dict);
@@ -2246,12 +2247,7 @@ mod tests {
     use super::*;
 
     fn resource_dir() -> Option<std::path::PathBuf> {
-        [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-            "languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-        ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        [std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de"), std::path::PathBuf::from("languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de"), std::path::PathBuf::from("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de")].into_iter()
         .find(|p| p.join("german.dict").exists())
     }
 
@@ -3185,6 +3181,16 @@ mod tests {
 
         let first = shared_german_dictionary(&dir).expect("shared dict");
         let second = shared_german_dictionary(&dir).expect("shared dict again");
+        assert!(std::sync::Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn shared_german_dictionary_canonicalizes_cache_key() {
+        let dir = resource_dir().expect("german resources");
+        let canonical = std::fs::canonicalize(&dir).expect("canonical dir");
+        let non_canonical = canonical.join("../de");
+        let first = shared_german_dictionary(&canonical).expect("shared dict canonical");
+        let second = shared_german_dictionary(&non_canonical).expect("shared dict non-canonical");
         assert!(std::sync::Arc::ptr_eq(&first, &second));
     }
 

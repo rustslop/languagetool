@@ -367,11 +367,21 @@ pub fn shared_english_tagger() -> Option<std::sync::Arc<EnglishTagger>> {
         return Some(hit);
     }
     let candidates = [
-        "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-        "languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+        std::path::PathBuf::from(
+            "languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+        ),
+        std::path::PathBuf::from(
+            "../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+        ),
+        std::path::PathBuf::from(
+            "../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+        ),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
+        ),
     ];
     let built = candidates.iter().find_map(|p| {
-        let path = Path::new(p);
+        let path = p.as_path();
         if path.join("dict_decoded.txt").is_file() {
             Some(std::sync::Arc::new(EnglishTagger::from_resource_dir(path)))
         } else {
@@ -493,13 +503,11 @@ mod tests {
 
     #[test]
     fn real_dictionary_loads_and_tags_like_java() {
-        let dir = Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en");
         if !dir.exists() {
             return;
         }
-        let t = EnglishTagger::from_resource_dir(dir);
+        let t = EnglishTagger::from_resource_dir(&dir);
         assert!(t.entry_count() > 200_000, "expected full dictionary");
         assert!(t.tag(&["the"]).remove(0).has_pos_tag("DT"));
         assert!(t.tag(&["House"]).remove(0).has_pos_tag("NN"));

@@ -16,7 +16,7 @@ pub fn fr_resource_dir() -> Option<PathBuf> {
         PathBuf::from("../../languagetool/languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr"),
         PathBuf::from("../../languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr"),
         PathBuf::from("../../../languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr"),
-        PathBuf::from("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/fr/src/main/resources/org/languagetool/resource/fr"),
     ]
     .into_iter()
     .find(|p| p.join("french.dict").exists())
