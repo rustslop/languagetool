@@ -129,6 +129,10 @@ impl Rule for DanishSpellerRule {
         HUNSPELL_RULE_DA
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Possible spelling mistake"
     }

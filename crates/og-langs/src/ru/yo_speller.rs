@@ -84,6 +84,10 @@ impl Rule for RussianYoSpellerRule {
         "MORFOLOGIK_RULE_RU_RU_YO"
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Проверка орфографии. Только «Ё» (экспериментальное правило)."
     }
@@ -176,9 +180,7 @@ mod tests {
     use super::*;
 
     fn resource_dir() -> std::path::PathBuf {
-        std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru",
-        )
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru")
     }
 
     #[test]

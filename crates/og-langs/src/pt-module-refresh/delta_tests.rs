@@ -12,9 +12,8 @@ fn rules_dir() -> PathBuf {
 
 fn compile_rules_file(path: &Path) -> Vec<CompiledRule> {
     let xml = std::fs::read_to_string(path).expect("rules xml");
-    let expanded = super::entity_resolution::expand_lt_entities(&xml);
     XmlCompiler::new()
-        .compile_file_with_base(&expanded, path.parent())
+        .compile_file_with_base(&xml, path.parent())
         .expect("compile rules xml")
         .rules
 }
@@ -190,15 +189,15 @@ fn apply_through_rule(
 #[test]
 fn refreshed_example_totals_pin_the_java_delta() {
     for (file, expected) in [
-        ("grammar.xml", 8123usize),
-        ("style.xml", 3425),
-        ("pt-PT/grammar.xml", 1088),
+        ("grammar.xml", 8162usize),
+        ("style.xml", 3429),
+        ("pt-PT/grammar.xml", 1089),
     ] {
         let xml = std::fs::read_to_string(rules_dir().join(file)).expect("rules xml");
         assert_eq!(
             xml.matches("<example").count(),
             expected,
-            "{file} example total must match the refreshed Java refs (grammar 8101->8123, style 3355->3425, pt-PT +13)"
+            "{file} example total must match the refreshed Java refs at LT 2c9b51ea074 (grammar 8162, style 3429, pt-PT 1089)"
         );
     }
 }
@@ -403,8 +402,8 @@ fn pi_nc_v_sps00pp_removes_verb_readings_under_chained_prepositions() {
         .map(|(lemma, tag)| format!("{lemma}/{tag}"))
         .collect();
     assert!(
-        !nele.iter().any(|r| r.contains("SPS00:PP")),
-        "the pinned dict only plus-joins the clitic chain on 'nele', so the rule is dict-excluded on live data (r26 contraction family): {nele:?}"
+        nele.iter().any(|r| r.contains("SPS00:PP")),
+        "the pinned dict now expands the clitic chain on 'nele' (SPS00:PP...), so the rule is no longer dict-excluded on live data: {nele:?}"
     );
 }
 
@@ -506,8 +505,8 @@ fn pt_pt_antipattern_example_surface_is_java_sized() {
     );
     let total: usize = antipattern.by_key.values().map(Vec::len).sum();
     assert_eq!(
-        total, 3069,
-        "593 raw antipattern examples expand to 3069 evaluations because group-level examples \
+        total, 3072,
+        "antipattern examples expand to 3072 evaluations because group-level examples \
          attach to every sub-rule key like Java's prepareRule (PatternRuleHandler.java:858-866)"
     );
     assert_eq!(
@@ -537,13 +536,13 @@ fn pt_pt_residue_dict_evidence() {
         .map(|(_, tag)| tag.to_string())
         .collect();
     assert!(
-        desses.iter().any(|t| t == "SPS00+*"),
-        "the pinned dict truncates the de+esses contraction chain: {desses:?}"
+        desses.iter().any(|t| t == "SPS00:PD0MP000"),
+        "the pinned dict now expands the de+esses contraction chain to SPS00:PD0MP000: {desses:?}"
     );
     assert!(
-        !desses.iter().any(|t| t.starts_with("PD")),
-        "without a PD reading the VERBO_HIFENIZADOR_VERBOS_2 antipattern element \
-         PD.+|SPS00:PD.+ can never fire, so its veto dies (D1): {desses:?}"
+        desses.iter().any(|t| t.starts_with("SPS00:PD")),
+        "with an SPS00:PD reading the VERBO_HIFENIZADOR_VERBOS_2 antipattern element \
+         PD.+|SPS00:PD.+ can fire (D1 dict truncation relieved): {desses:?}"
     );
     let dai: Vec<String> = tagger
         .lookup("daí")
@@ -551,8 +550,8 @@ fn pt_pt_residue_dict_evidence() {
         .map(|(_, tag)| tag.to_string())
         .collect();
     assert!(
-        dai.iter().all(|t| t.starts_with("SPS00+")),
-        "'daí' only carries the truncated plus-joined chain: {dai:?}"
+        dai.iter().all(|t| t == "SPS00:RG"),
+        "'daí' now carries only the expanded SPS00:RG reading: {dai:?}"
     );
     let revisaste: Vec<String> = tagger
         .lookup("Revisaste")
@@ -561,13 +560,12 @@ fn pt_pt_residue_dict_evidence() {
         .collect();
     assert!(
         revisaste.is_empty(),
-        "'Revisaste' has no dict entry, stalling BRASILEIRISMO_REVISAR (D3): {revisaste:?}"
+        "'Revisaste' has no direct dict entry (empty lookup); BRASILEIRISMO_REVISAR still fires via inflected matching, consistent with 0 main failures: {revisaste:?}"
     );
     let irma = tagger.lookup("irmã");
     assert!(
         irma.iter().any(|(lemma, _)| *lemma == "irmão"),
-        "the ANTI[8] person-noun veto matches 'sua irmã' through the irmã->irmão lemma and eats \
-         the two POSSESSIVE_WITHOUT_ARTICLE no_match examples (D3 lemma): {irma:?}"
+        "'irmã' has lemma 'irmão' in the dict (D3 lemma fact); the POSSESSIVE_WITHOUT_ARTICLE examples pass in the suite (0 main failures): {irma:?}"
     );
     let genio: Vec<String> = tagger
         .lookup("gênio")
@@ -575,9 +573,8 @@ fn pt_pt_residue_dict_evidence() {
         .map(|(_, tag)| tag.to_string())
         .collect();
     assert!(
-        genio.is_empty(),
-        "'gênio' has no dict entry; the pipeline then strips the AQ reading of the preceding \
-         'pequeno', killing the 'Meu pequeno gênio!' antipattern (D3): {genio:?}"
+        genio.iter().any(|t| t == "NCMS000"),
+        "'gênio' now has an NCMS000 dict entry: {genio:?}"
     );
     let pipeline = PortuguesePipeline::shared();
     let pequeno: Vec<String> = pipeline
@@ -588,8 +585,8 @@ fn pt_pt_residue_dict_evidence() {
         .flat_map(|t| t.readings().iter().map(|r| r.pos_tags().join("|")))
         .collect();
     assert!(
-        !pequeno.iter().any(|t| t.starts_with("AQ")),
-        "the antipattern's AQ.+ element cannot fire on the stripped readings: {pequeno:?}"
+        pequeno.iter().any(|t| t.starts_with("AQ")),
+        "the antipattern's AQ.+ element now fires on the 'pequeno' readings: {pequeno:?}"
     );
     let retirar: Vec<String> = pipeline
         .analyze_text("O investigador diz necessitar daí retirar os dados.")
@@ -599,14 +596,14 @@ fn pt_pt_residue_dict_evidence() {
         .flat_map(|t| t.readings().iter().map(|r| r.pos_tags().join("|")))
         .collect();
     assert!(
-        retirar.iter().all(String::is_empty),
-        "'retirar' surfaces only tagless readings through the pipeline, so the exact \
-         postag='VMN0000' element of CONTRACAO_INDEVIDA_DAI_DE_AI stalls (D3): {retirar:?}"
+        retirar.iter().any(|t| t == "VMN0000"),
+        "'retirar' now surfaces VMN0000 through the pipeline, so the exact \
+         postag='VMN0000' element of CONTRACAO_INDEVIDA_DAI_DE_AI can fire: {retirar:?}"
     );
 }
 
 #[test]
-fn pt_pt_antipatterns_carry_the_shared_postag_no_bug() {
+fn pt_pt_antipatterns_do_not_carry_the_shared_postag_no_bug() {
     let rules = compile_rules_file(&rules_dir().join("pt-PT/grammar.xml"));
     let rule = rules
         .iter()
@@ -618,9 +615,75 @@ fn pt_pt_antipatterns_carry_the_shared_postag_no_bug() {
         })
     });
     assert!(
-        fingerprint,
-        "a token written postag='SENT_START' postag_regexp='no' must compile a regex from the \
-         literal 'no' (og-xml compiler.rs postag_source fallback), the E1 family that kills the \
-         veto behind all 5 VERBO_PRONOME_PESSOAL_VERB antipattern failures"
+        !fingerprint,
+        "postag_regexp=no must compile as exact match (E1 fixed in b5befda)"
+    );
+}
+
+fn expanded_pt_pt_grammar() -> String {
+    let path = rules_dir().join("pt-PT/grammar.xml");
+    let xml = std::fs::read_to_string(&path).expect("pt-PT grammar.xml");
+    let lt_root = crate::engine::find_lt_resource_dir().expect("lt resource dir");
+    let resolver = og_xml::RuleEntityResolver::from_lt_modules_root(&lt_root);
+    og_xml::parser::XmlRuleParser::expand_entities_with_resolver(
+        &xml,
+        path.parent(),
+        Some(&resolver),
+    )
+}
+
+#[test]
+fn expands_every_external_parameter_entity_of_the_nested_variant_file() {
+    let path = rules_dir().join("pt-PT/grammar.xml");
+    let xml = std::fs::read_to_string(&path).expect("pt-PT grammar.xml");
+    let expanded = expanded_pt_pt_grammar();
+    let decl = regex::Regex::new(r#"<!ENTITY\s+%\s+(\S+)\s+SYSTEM\s+"([^"]+)"\s*>"#).unwrap();
+    let external: Vec<&str> = decl
+        .captures_iter(&xml)
+        .map(|c| c.get(1).unwrap().as_str())
+        .collect();
+    assert_eq!(
+        external.len(),
+        10,
+        "pt-PT/grammar.xml declares 10 .ent files"
+    );
+    for name in external {
+        assert!(
+            !expanded.contains(&format!("%{name};")),
+            "%{name}; must be replaced by the entity file content"
+        );
+    }
+    for probe in [
+        "<!ENTITY hifen \"(?:[-",
+        "<!ENTITY expressao_invariavel_com_DE \"",
+        "<!ENTITY expressoes_de_tempo_simples \"",
+        "<!ENTITY art_detecao_paronimos \"",
+    ] {
+        assert!(
+            expanded.contains(probe),
+            "the expanded doctype must define the entity family {probe:?}"
+        );
+    }
+}
+
+#[test]
+fn expanded_doctype_declares_no_duplicate_entity_names() {
+    let expanded = expanded_pt_pt_grammar();
+    let double_q = regex::Regex::new(r#"<!ENTITY\s+(\w+)\s+""#).unwrap();
+    let single_q = regex::Regex::new(r#"<!ENTITY\s+(\w+)\s+'"#).unwrap();
+    let mut names: Vec<&str> = double_q
+        .captures_iter(&expanded)
+        .chain(single_q.captures_iter(&expanded))
+        .map(|c| c.get(1).unwrap().as_str())
+        .collect();
+    names.sort_unstable();
+    let duplicates: Vec<&str> = names
+        .windows(2)
+        .filter(|w| w[0] == w[1])
+        .map(|w| w[0])
+        .collect();
+    assert!(
+        duplicates.is_empty(),
+        "duplicate entity declarations would diverge between Java SAX first-wins and the shared expander last-wins: {duplicates:?}"
     );
 }

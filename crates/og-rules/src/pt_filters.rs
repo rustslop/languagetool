@@ -94,9 +94,11 @@ pub fn lt_modules_root() -> Option<PathBuf> {
     [
         PathBuf::from("languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool/languagetool-language-modules"),
+        PathBuf::from("../../languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool-language-modules"),
         PathBuf::from("../../languagetool-language-modules"),
-        PathBuf::from("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules"),
     ]
     .into_iter()
     .find(|p| p.exists())

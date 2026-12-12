@@ -520,13 +520,18 @@ name = "og-compat"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "axum",
  "chrono",
+ "http",
+ "http-body-util",
  "og-api",
  "og-core",
  "og-langs",
  "serde",
  "serde_json",
  "thiserror",
+ "tokio",
+ "tower",
 ]
 
 [[package]]

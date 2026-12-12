@@ -252,9 +252,13 @@ mod tests {
     use og_xml::compiler::XmlCompiler;
 
     fn compiled_rules(id: &str) -> Vec<og_xml::compiler::CompiledRule> {
-        let path = std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
-        );
+        let path = crate::es::es_rules_dir()
+            .map(|dir| dir.join("grammar.xml"))
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                    "../../languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
+                )
+            });
         let xml = std::fs::read_to_string(&path).expect("grammar.xml");
         let rule_set = XmlCompiler::new()
             .compile_file_with_base(&xml, path.parent())

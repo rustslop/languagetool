@@ -36,6 +36,10 @@ fn signature(corpus: &Corpus, en_ngram_data: bool) -> String {
 }
 
 fn assert_matches_golden(name: &str) {
+    if !og_bench::en_ngram_data_available() {
+        eprintln!("skipping {name}: en ngram data not available");
+        return;
+    }
     let corpus = og_bench::corpus(name).expect("a bench corpus");
     let en_ngram_data = og_bench::en_ngram_data_available();
     let actual = signature(corpus, en_ngram_data);

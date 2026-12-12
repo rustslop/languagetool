@@ -1,3 +1,4 @@
+use crate::entity_resolver::RuleEntityResolver;
 use crate::parser::*;
 use crate::types::*;
 use rayon::prelude::*;
@@ -157,8 +158,17 @@ impl XmlCompiler {
         xml: &str,
         base_dir: Option<&std::path::Path>,
     ) -> Result<CompiledRuleSet, XmlParseError> {
+        self.compile_file_with_resolver(xml, base_dir, None)
+    }
+
+    pub fn compile_file_with_resolver(
+        &self,
+        xml: &str,
+        base_dir: Option<&std::path::Path>,
+        resolver: Option<&RuleEntityResolver>,
+    ) -> Result<CompiledRuleSet, XmlParseError> {
         let parser = XmlRuleParser::new();
-        let rule_file = parser.parse_with_base(xml, base_dir)?;
+        let rule_file = parser.parse_with_resolver(xml, base_dir, resolver)?;
 
         let mut compiled = CompiledRuleSet {
             rules: Vec::new(),
@@ -465,12 +475,13 @@ impl XmlCompiler {
         // Per-token invariants that used to be recomputed on every match
         // predicate call in og-rules. All three are pure functions of the
         // stored fields below, so results are identical by construction.
-        let text_norm = text_value.as_deref().and_then(|t| {
-            match crate::unifier::normalize_apostrophes(t) {
-                std::borrow::Cow::Owned(norm) => Some(norm),
-                std::borrow::Cow::Borrowed(_) => None,
-            }
-        });
+        let text_norm =
+            text_value
+                .as_deref()
+                .and_then(|t| match crate::unifier::normalize_apostrophes(t) {
+                    std::borrow::Cow::Owned(norm) => Some(norm),
+                    std::borrow::Cow::Borrowed(_) => None,
+                });
         let backref_marker = token.match_no.map(|no| format!("\\{no}"));
         CompiledPatternToken {
             unify_neutral: token.unify_neutral,
@@ -580,10 +591,8 @@ impl XmlCompiler {
         } else {
             None
         };
-        let matches_unknown = postag_matches_unknown(
-            compiled_postag_re.as_ref(),
-            compiled_postag_fancy.as_ref(),
-        );
+        let matches_unknown =
+            postag_matches_unknown(compiled_postag_re.as_ref(), compiled_postag_fancy.as_ref());
         CompiledException {
             text: exc.text.clone(),
             compiled_regexp: compiled_re.clone(),
@@ -1234,23 +1243,26 @@ mod tests {
 
     #[test]
     fn pt_subjunctive_entity_regex_has_no_interior_newline() {
-        let base = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
-        );
-        let alt = std::path::Path::new(
-            "languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
-        );
-        let dir = if base.join("grammar.xml").is_file() {
-            base
-        } else if alt.join("grammar.xml").is_file() {
-            alt
-        } else {
+        let candidates = [
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt"),
+            std::path::PathBuf::from(
+                "../../languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
+            ),
+            std::path::PathBuf::from(
+                "languagetool/languagetool-language-modules/pt/src/main/resources/org/languagetool/rules/pt",
+            ),
+        ];
+        let Some(dir) = candidates
+            .into_iter()
+            .find(|p| p.join("grammar.xml").is_file())
+        else {
             eprintln!("Skipping: pt grammar.xml not present");
             return;
         };
         let xml = std::fs::read_to_string(dir.join("grammar.xml")).expect("read grammar.xml");
         let rule_set = XmlCompiler::new()
-            .compile_file_with_base(&xml, Some(dir))
+            .compile_file_with_base(&xml, Some(&dir))
             .expect("compile pt grammar.xml");
         let espera = rule_set
             .rules
@@ -1493,7 +1505,10 @@ mod tests {
         // Inherit true with raw field false: if compile_fancy had read the raw
         // token field, HELLO would match; the threaded value forbids it.
         let inherited = compiler.compile_token_with_default(&lookbehind_token(false, false), true);
-        let re = inherited.compiled_regexp_fancy.as_ref().expect("fancy regex");
+        let re = inherited
+            .compiled_regexp_fancy
+            .as_ref()
+            .expect("fancy regex");
         assert!(re.is_match("hello").unwrap());
         assert!(!re.is_match("HELLO").unwrap());
     }

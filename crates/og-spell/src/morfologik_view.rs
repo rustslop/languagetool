@@ -57,9 +57,7 @@ mod tests {
 
     #[test]
     fn fsa_source_view_lists_words_from_the_fsa() {
-        let dir = std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/tl/src/main/resources/org/languagetool/resource/tl",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/tl/src/main/resources/org/languagetool/resource/tl");
         if !dir.join("tagalog.dict").exists() {
             eprintln!("Skipping: tl resources not present");
             return;

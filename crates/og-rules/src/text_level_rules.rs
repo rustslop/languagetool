@@ -1283,6 +1283,7 @@ impl LongParagraphRule {
 pub struct PunctuationMarkAtParagraphEnd2Rule {
     category: Category,
     token_threshold: usize,
+    description: String,
     message: String,
 }
 
@@ -1291,8 +1292,14 @@ impl PunctuationMarkAtParagraphEnd2Rule {
         Self {
             category: Category::new("PUNCTUATION", "Punctuation"),
             token_threshold: 10,
+            description: "No punctuation mark at the end of paragraph".to_string(),
             message: "Please add a punctuation mark at the end of paragraph.".to_string(),
         }
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.description = description.into();
+        self
     }
 
     pub fn with_message(mut self, message: impl Into<String>) -> Self {
@@ -1313,7 +1320,7 @@ impl TextLevelRule for PunctuationMarkAtParagraphEnd2Rule {
     }
 
     fn description(&self) -> &str {
-        "No punctuation mark at the end of paragraph"
+        &self.description
     }
 
     fn is_default_on(&self) -> bool {

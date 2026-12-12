@@ -1,0 +1,165 @@
+{
+  "matches": [
+    {
+      "context": {
+        "length": 41,
+        "offset": 0,
+        "text": "Their is a problem with you re spelling. "
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 5,
+      "message": "Did you mean there?",
+      "offset": 0,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": "There"
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "CONFUSED_WORDS",
+          "name": "Commonly Confused Words"
+        },
+        "description": "",
+        "id": "THEIR_IS",
+        "issueType": "misspelling",
+        "sourceFile": "grammar.xml",
+        "subId": "1"
+      },
+      "sentence": "Their is a problem with you re spelling. ",
+      "shortMessage": "Possible typo",
+      "type": {
+        "typeName": "Other"
+      }
+    },
+    {
+      "context": {
+        "length": 41,
+        "offset": 0,
+        "text": "Their is a problem with you re spelling. "
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 6,
+      "message": "It seems that an apostrophe is missing. Did you mean \\1'\\2?",
+      "offset": 24,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": "you're"
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "TYPOGRAPHY",
+          "name": "Typography"
+        },
+        "description": "",
+        "id": "MISSING_APOSTROPHE",
+        "issueType": "typographical",
+        "sourceFile": "grammar.xml",
+        "subId": "4"
+      },
+      "sentence": "Their is a problem with you re spelling. ",
+      "type": {
+        "typeName": "Other"
+      }
+    },
+    {
+      "context": {
+        "length": 46,
+        "offset": 10,
+        "text": " problem with you re spelling.  I has a apple."
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 2,
+      "message": "There is duplicated whitespace.",
+      "offset": 40,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": " "
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "TYPOGRAPHY",
+          "name": "Typography"
+        },
+        "description": "Whitespace repetition",
+        "id": "WHITESPACE_RULE",
+        "issueType": "whitespace"
+      },
+      "type": {
+        "typeName": "Other"
+      }
+    },
+    {
+      "context": {
+        "length": 15,
+        "offset": 41,
+        "text": " I has a apple."
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 3,
+      "message": "Possible agreement error — use the base form here.",
+      "offset": 44,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": "Have"
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "GRAMMAR",
+          "name": "Grammar"
+        },
+        "description": "",
+        "id": "BASE_FORM",
+        "issueType": "grammar",
+        "sourceFile": "grammar.xml",
+        "subId": "2"
+      },
+      "sentence": " I has a apple.",
+      "type": {
+        "typeName": "Other"
+      }
+    },
+    {
+      "context": {
+        "length": 7,
+        "offset": 8,
+        "text": " apple."
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 1,
+      "message": "Use 'an' instead of 'a'.",
+      "offset": 48,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": "an"
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "MISC",
+          "name": "Miscellaneous"
+        },
+        "description": "Use of 'a' vs 'an'",
+        "id": "EN_A_VS_AN",
+        "issueType": "misspelling"
+      },
+      "sentence": " I has a apple.",
+      "type": {
+        "typeName": "Other"
+      }
+    }
+  ]
+}

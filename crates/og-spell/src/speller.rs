@@ -106,6 +106,10 @@ impl Rule for SpellingCheckRule {
         &self.id
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Possible spelling mistake"
     }
@@ -277,17 +281,17 @@ mod tests {
 
     #[test]
     fn test_load_real_english_spelling() {
-        let hunspell_dir = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en/hunspell";
-        let resource_dir = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en";
+        let hunspell_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en/hunspell");
+        let resource_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en");
 
-        if !std::path::Path::new(hunspell_dir).exists() {
+        if !hunspell_dir.exists() {
             eprintln!("Skipping: hunspell dir not found");
             return;
         }
 
         let mut dict = Dictionary::new();
 
-        if let Ok(words) = std::fs::read_to_string(format!("{}/common_words.txt", resource_dir)) {
+        if let Ok(words) = std::fs::read_to_string(resource_dir.join("common_words.txt")) {
             for line in words.lines() {
                 let word = line.trim();
                 if !word.is_empty() && !word.starts_with('#') {
@@ -296,7 +300,7 @@ mod tests {
             }
         }
 
-        if let Ok(words) = std::fs::read_to_string(format!("{}/spelling.txt", hunspell_dir)) {
+        if let Ok(words) = std::fs::read_to_string(hunspell_dir.join("spelling.txt")) {
             for line in words.lines() {
                 let word = line.trim();
                 if !word.is_empty() && !word.starts_with('#') {
@@ -305,8 +309,7 @@ mod tests {
             }
         }
 
-        if let Ok(words) = std::fs::read_to_string(format!("{}/spelling_merged.txt", hunspell_dir))
-        {
+        if let Ok(words) = std::fs::read_to_string(hunspell_dir.join("spelling_merged.txt")) {
             for line in words.lines() {
                 let word = line.trim();
                 if !word.is_empty() && !word.starts_with('#') {
@@ -362,6 +365,7 @@ mod tests {
         assert_eq!(rule.description(), "Possible spelling mistake");
         assert_eq!(rule.category().name(), "Possible Typo");
         assert_eq!(rule.issue_type(), IssueType::Misspelling);
+        assert!(rule.is_dictionary_based_spelling_rule());
     }
 
     #[test]

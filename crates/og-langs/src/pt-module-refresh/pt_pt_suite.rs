@@ -1,4 +1,3 @@
-use super::entity_resolution::expand_lt_entities;
 use crate::pt::example_suite::{
     apply_suite_filter, collect_style_antipattern_examples, strip_xml_comments_pub, suite_engine,
     suite_synthesizer,
@@ -44,9 +43,8 @@ fn pt_pt_grammar_examples_with_pt_pipeline() {
     let xml = std::fs::read_to_string(&path).expect("pt-PT grammar.xml");
     let raw_example_count = xml.matches("<example").count();
     let antipattern = collect_style_antipattern_examples(&strip_xml_comments_pub(&xml));
-    let expanded = expand_lt_entities(&xml);
     let rule_set = XmlCompiler::new()
-        .compile_file_with_base(&expanded, path.parent())
+        .compile_file_with_base(&xml, path.parent())
         .expect("compile pt-PT grammar.xml");
 
     let mut group_index: HashMap<(String, Option<String>), usize> = HashMap::new();
@@ -292,21 +290,9 @@ fn pt_pt_grammar_examples_with_pt_pipeline() {
         "accepted-excluded residue [pt-PT/grammar.xml]: {raw_example_count} <example> tags, {compiled_example_count} on compiled rules, {} on non-first rules of duplicate (id,sub_id) groups, {evaluated_example_count} evaluated",
         compiled_example_count - evaluated_example_count,
     );
-    const ACCEPTED_EXCLUDED_MAIN: &[(&str, usize)] = &[
-        ("POSSESSIVE_WITHOUT_ARTICLE", 9),
-        ("CONTRACAO_INDEVIDA_DAI_DE_AI", 2),
-        ("REFLEXIVO_CONJUNTIVO", 2),
-        ("AO90_COMPOUNDS_GENERIC_PREFIX", 1),
-        ("AO90_WEEKDAYS_CASING_PT_PT", 1),
-        ("AO45_WEEKDAYS_CASING", 1),
-        ("AO90_BEM_FEITO", 1),
-        ("BRASILEIRISMO_REVISAR", 1),
-    ];
+    const ACCEPTED_EXCLUDED_MAIN: &[(&str, usize)] = &[];
     const ACCEPTED_EXCLUDED_ANTIPATTERN: &[(&str, usize)] = &[
-        ("VERBO_HIFENIZADOR_VERBOS_2", 168),
-        ("POSSESSIVE_WITHOUT_ARTICLE", 34),
-        ("VERBO_PRONOME_PESSOAL_VERB", 5),
-        ("AO90_COMPOUNDS_GENERIC_PREFIX", 1),
+        ("VERBO_HIFENIZADOR_VERBOS_2", 2),
         ("AO90_WEEKDAYS_CASING_PT_PT", 1),
     ];
     let pinned_main: HashMap<&str, usize> = ACCEPTED_EXCLUDED_MAIN.iter().copied().collect();
@@ -319,13 +305,13 @@ fn pt_pt_grammar_examples_with_pt_pipeline() {
         .collect();
     assert_eq!(
         actual_main, pinned_main,
-        "main-example failures must equal the accepted-excluded table (18; see \
-         pt-pt-suite-dispositions-r27.md)"
+        "main-example failures must equal the accepted-excluded table (0; see \
+         docs/attributions/pt-pt-suite-r27.md)"
     );
     assert_eq!(
         actual_anti, pinned_anti,
-        "antipattern-example failures must equal the accepted-excluded table (209; see \
-         pt-pt-suite-dispositions-r27.md)"
+        "antipattern-example failures must equal the accepted-excluded table (3; see \
+         docs/attributions/pt-pt-suite-r27.md)"
     );
     assert!(
         antipattern_veto_overlaps.is_empty(),
@@ -361,7 +347,7 @@ fn pt_pt_grammar_file_pins_the_refreshed_delta() {
     let path = pt_pt_grammar_path();
     assert!(path.exists(), "pt-PT/grammar.xml must resolve: {path:?}");
     let xml = std::fs::read_to_string(path).expect("pt-PT grammar.xml");
-    assert_eq!(xml.matches("<example").count(), 1088);
+    assert_eq!(xml.matches("<example").count(), 1089);
     assert!(
         xml.contains("BRASILEIRISMO_TER_EXISTENCIAL_AQUI"),
         "the delta rule must be present in the refreshed pt-PT/grammar.xml"

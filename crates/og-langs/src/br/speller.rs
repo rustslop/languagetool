@@ -216,6 +216,10 @@ impl Rule for BretonSpellerRule {
         MORFOLOGIK_RULE_BR_FR
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         MORFOLOGIK_BR_DESCRIPTION
     }

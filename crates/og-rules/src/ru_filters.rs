@@ -17,7 +17,7 @@ pub fn ru_resource_dir() -> Option<PathBuf> {
         PathBuf::from("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"),
         PathBuf::from("../../languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"),
         PathBuf::from("../../../languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"),
-        PathBuf::from("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ru/src/main/resources/org/languagetool/resource/ru"),
     ]
     .into_iter()
     .find(|p| p.join("russian_synth.dict").exists())

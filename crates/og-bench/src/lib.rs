@@ -86,8 +86,16 @@ mod tests {
         assert_eq!(sentence_count(ERR_TEXT), 3);
         assert_eq!(sentence_count(MULTI_TEXT), 12);
         for corpus in &CORPORA {
-            assert!(corpus.text.is_ascii(), "{}: byte offsets equal char offsets", corpus.name);
-            assert!(!corpus.text.contains("  "), "{}: single spaces only", corpus.name);
+            assert!(
+                corpus.text.is_ascii(),
+                "{}: byte offsets equal char offsets",
+                corpus.name
+            );
+            assert!(
+                !corpus.text.contains("  "),
+                "{}: single spaces only",
+                corpus.name
+            );
         }
     }
 

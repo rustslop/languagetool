@@ -183,9 +183,7 @@ mod tests {
     }
 
     fn tl_hunspell_dir() -> Option<std::path::PathBuf> {
-        let dir = std::path::PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/tl/src/main/resources/org/languagetool/resource/tl/hunspell",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/tl/src/main/resources/org/languagetool/resource/tl/hunspell");
         dir.join("tl_PH.dict").exists().then_some(dir)
     }
 

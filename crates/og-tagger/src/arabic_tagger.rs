@@ -752,10 +752,8 @@ mod tests {
 
     #[test]
     fn probe_direct_lookup_count() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar",
-        );
-        let t = ArabicTagger::from_resource_dir(dir);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar");
+        let t = ArabicTagger::from_resource_dir(&dir);
         let toks = ["مليونين".to_string()];
         let refs: Vec<&str> = toks.iter().map(|s| s.as_str()).collect();
         let out = crate::Tagger::tag(&t, &refs);
@@ -821,11 +819,11 @@ mod java_parity_tests {
 
     fn ar_dir() -> std::path::PathBuf {
         [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar",
-            "languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar",
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar"),
+            std::path::PathBuf::from("languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar"),
+
         ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        .into_iter()
         .find(|p| p.join("arabic.dict").exists())
         .expect("arabic resources")
     }

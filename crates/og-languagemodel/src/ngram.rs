@@ -711,7 +711,8 @@ fn find_ngram_dir() -> Option<PathBuf> {
     let candidates = [
         PathBuf::from("ngram-data"),
         PathBuf::from("../ngram-data"),
-        PathBuf::from("/home/agent/opengrammar-rs/ngram-data"),
+        PathBuf::from("../../ngram-data"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ngram-data"),
     ];
     candidates.into_iter().find(|p| p.exists())
 }
@@ -722,9 +723,15 @@ pub type SharedModel = Arc<dyn LanguageModel>;
 mod tests {
     use super::*;
 
+    fn extracted_dir(lang: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../ngram-data/extracted")
+            .join(lang)
+    }
+
     #[test]
     fn tsv_lookups_stay_correct_under_concurrent_reads() {
-        let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/de");
+        let dir = extracted_dir("de");
         if !dir.join("1grams.tsv").exists() {
             eprintln!("Skipping: extracted German ngram data not present");
             return;
@@ -768,7 +775,7 @@ mod tests {
 
     #[test]
     fn german_extracted_index_lookups() {
-        let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/de");
+        let dir = extracted_dir("de");
         if !dir.join("1grams.tsv").exists() {
             eprintln!("Skipping: extracted German ngram data not present");
             return;
@@ -790,7 +797,7 @@ mod tests {
     #[test]
     fn shared_model_resolves_extracted_dirs_per_language() {
         for lang in ["en", "de"] {
-            let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted").join(lang);
+            let dir = extracted_dir(lang);
             if !dir.join("1grams.tsv").exists() {
                 eprintln!("Skipping {lang}: extracted ngram data not present");
                 continue;
@@ -804,7 +811,7 @@ mod tests {
 
     #[test]
     fn english_extracted_index_lookups() {
-        let dir = PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/en");
+        let dir = extracted_dir("en");
         if !dir.join("2grams.tsv").exists() {
             eprintln!("Skipping: extracted English ngram data not present");
             return;
@@ -1243,7 +1250,10 @@ mod tests {
         fs::write(&path, "a\t1\nb\t2\nc\t3\n").unwrap();
         let lookup = SortedTsvLookup::open(&path).unwrap();
         assert_eq!(
-            lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed),
+            lookup
+                .stats
+                .disk_reads
+                .load(std::sync::atomic::Ordering::Relaxed),
             0,
             "opening must not read the file"
         );
@@ -1253,7 +1263,11 @@ mod tests {
         assert!(lookup.first_line.get().is_some());
         assert!(lookup.index.get().is_some());
         assert!(
-            lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed) > 0,
+            lookup
+                .stats
+                .disk_reads
+                .load(std::sync::atomic::Ordering::Relaxed)
+                > 0,
             "the first get does the deferred reads"
         );
         cleanup_dir(&dir);
@@ -1276,16 +1290,24 @@ mod tests {
         assert_eq!(lookup.get("k0000450"), Some(451));
         let entries = lookup.index.get().unwrap();
         assert!(entries.len() >= 2, "expected a multi-entry index");
-        let reads_before = lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed);
+        let reads_before = lookup
+            .stats
+            .disk_reads
+            .load(std::sync::atomic::Ordering::Relaxed);
         let serves_before = lookup
             .stats
             .block_line_serves
             .load(std::sync::atomic::Ordering::Relaxed);
-        let keys = ["k0000000", "k0012345", "k0044999", "a0000000", "zzzzzzz", "k000"];
+        let keys = [
+            "k0000000", "k0012345", "k0044999", "a0000000", "zzzzzzz", "k000",
+        ];
         for key in keys {
             let _ = lookup.get(key);
         }
-        let reads_after = lookup.stats.disk_reads.load(std::sync::atomic::Ordering::Relaxed);
+        let reads_after = lookup
+            .stats
+            .disk_reads
+            .load(std::sync::atomic::Ordering::Relaxed);
         let serves_after = lookup
             .stats
             .block_line_serves

@@ -253,10 +253,9 @@ mod tests {
 
     #[test]
     fn shared_article_data_loads_det_a() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en",
-        );
-        let Some(data) = shared_article_data(dir) else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en");
+        let Some(data) = shared_article_data(&dir) else {
             panic!("det_a.txt must load");
         };
         assert_eq!(data.suggest_a_or_an("hour"), "an hour");

@@ -1,8 +1,8 @@
 use axum::Router;
 use axum::routing::{get, post};
 use og_langs::engine::LanguageEngine;
-use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use tower_http::cors::CorsLayer;
 use tracing::info;
 
@@ -42,6 +42,7 @@ impl EngineCache {
 pub struct AppState {
     engines: Mutex<EngineCache>,
     building: Mutex<HashMap<String, Arc<OnceLock<Arc<LanguageEngine>>>>>,
+    pub user_words: RwLock<BTreeSet<String>>,
 }
 
 impl AppState {
@@ -58,6 +59,7 @@ impl AppState {
                 capacity,
             }),
             building: Mutex::new(HashMap::new()),
+            user_words: RwLock::new(BTreeSet::new()),
         }
     }
 
@@ -262,6 +264,22 @@ pub fn build_app(state: Arc<AppState>) -> Router {
             "/v2/maxtextlength",
             get(crate::handlers::handle_max_text_length),
         )
+        .route("/v2/configinfo", get(crate::handlers::handle_config_info))
+        .route("/v2/words", get(crate::handlers::handle_words_list))
+        .route("/v2/words", post(crate::handlers::handle_words_add))
+        .route(
+            "/v2/words",
+            axum::routing::delete(crate::handlers::handle_words_remove),
+        )
+        .route(
+            "/v2/words/add",
+            post(crate::handlers::handle_words_add_java),
+        )
+        .route(
+            "/v2/words/delete",
+            post(crate::handlers::handle_words_delete_java),
+        )
+        .route("/v2/users/me", get(crate::handlers::handle_users_me))
         .layer(CorsLayer::permissive())
         .with_state(state)
 }

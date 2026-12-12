@@ -1,4 +1,3 @@
-use super::entity_resolution::expand_lt_entities;
 use crate::pt::example_suite::{
     apply_suite_filter, collect_style_antipattern_examples, strip_xml_comments_pub, suite_engine,
     suite_synthesizer,
@@ -44,7 +43,13 @@ fn predelta_dir() -> PathBuf {
 
 fn compile_expanded(path: &Path) -> Vec<CompiledRule> {
     let xml = std::fs::read_to_string(path).expect("rules xml");
-    let expanded = expand_lt_entities(&xml);
+    let lt_root = crate::engine::find_lt_resource_dir().expect("lt resource dir");
+    let resolver = og_xml::RuleEntityResolver::from_lt_modules_root(&lt_root);
+    let expanded = og_xml::parser::XmlRuleParser::expand_entities_with_resolver(
+        &xml,
+        path.parent(),
+        Some(&resolver),
+    );
     let decl = regex::Regex::new(r#"<!ENTITY\s+%\s+(\S+)\s+SYSTEM"#).unwrap();
     for cap in decl.captures_iter(&xml) {
         assert!(
@@ -55,7 +60,7 @@ fn compile_expanded(path: &Path) -> Vec<CompiledRule> {
         );
     }
     XmlCompiler::new()
-        .compile_file_with_base(&expanded, path.parent())
+        .compile_file_with_resolver(&xml, path.parent(), Some(&resolver))
         .unwrap_or_else(|e| panic!("compile {}: {e}", path.display()))
         .rules
 }
@@ -453,15 +458,17 @@ fn zaarpress_style_antipattern_movement_is_engine_side() {
         old_matches, new_matches,
         "the rule must match identically under pre-delta and current data"
     );
-    assert_eq!(new_matches, 1);
-    let e1_fingerprint = target.antipatterns.iter().any(|anti| {
+    assert_eq!(
+        new_matches, 0,
+        "the _PUNCT antipattern veto must fire now that E1 is fixed"
+    );
+    let e1_bug_present = target.antipatterns.iter().any(|anti| {
         anti.tokens
             .iter()
             .any(|t| t.postag.as_deref() == Some("_PUNCT") && t.compiled_postag_regexp.is_some())
     });
     assert!(
-        e1_fingerprint,
-        "the veto's postag='_PUNCT' postag_regexp='no' element must stay the documented E1 \
-         shared-xml fingerprint: the match surfaces only because this element is dead"
+        !e1_bug_present,
+        "postag_regexp=no must compile as exact match (E1 fixed in b5befda), so the veto element is live"
     );
 }

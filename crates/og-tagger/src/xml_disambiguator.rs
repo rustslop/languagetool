@@ -4127,8 +4127,8 @@ mod tests {
 
     #[test]
     fn test_load_real_english_disambiguation() {
-        let path = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en/disambiguation.xml";
-        if !std::path::Path::new(path).exists() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en/disambiguation.xml");
+        if !path.exists() {
             eprintln!("Skipping: disambiguation.xml not found");
             return;
         }
@@ -4146,8 +4146,8 @@ mod tests {
     }
     #[test]
     fn real_italian_disambiguation_io_verb() {
-        let path = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it/disambiguation.xml";
-        if !std::path::Path::new(path).exists() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it/disambiguation.xml");
+        if !path.exists() {
             eprintln!("Skipping: Italian disambiguation.xml not found");
             return;
         }
@@ -4918,14 +4918,12 @@ mod tests {
     }
 
     fn en_resource_dir() -> Option<std::sync::Arc<crate::english_tagger::EnglishTagger>> {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/resource/en");
         if !dir.exists() {
             return None;
         }
         Some(std::sync::Arc::new(
-            crate::english_tagger::EnglishTagger::from_resource_dir(dir),
+            crate::english_tagger::EnglishTagger::from_resource_dir(&dir),
         ))
     }
 
@@ -5535,18 +5533,9 @@ mod tests {
     #[test]
     fn rule_selection_parity_on_real_disambiguation_files() {
         let cases = [
-            (
-                "pl",
-                "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl/disambiguation.xml",
-            ),
-            (
-                "ca",
-                "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ca/src/main/resources/org/languagetool/resource/ca/disambiguation.xml",
-            ),
-            (
-                "es",
-                "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/resource/es/disambiguation.xml",
-            ),
+            ("pl", std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl/disambiguation.xml")),
+            ("ca", std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ca/src/main/resources/org/languagetool/resource/ca/disambiguation.xml")),
+            ("es", std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/resource/es/disambiguation.xml")),
         ];
         for (code, path) in cases {
             let Ok(xml) = std::fs::read_to_string(path) else {

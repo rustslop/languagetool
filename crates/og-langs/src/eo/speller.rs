@@ -417,6 +417,10 @@ impl Rule for EsperantoSpellerRule {
         HUNSPELL_RULE_EO
     }
 
+    fn is_dictionary_based_spelling_rule(&self) -> bool {
+        true
+    }
+
     fn description(&self) -> &str {
         "Ebla mistajpa\u{135}o"
     }

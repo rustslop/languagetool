@@ -18,6 +18,12 @@ pt::example_suite::portuguese_style_examples_with_pt_pipeline -- --ignored --noc
 (run this round: `pt module pipeline [style.xml + antipatterns]: 3371/3639 passed (92.6%) -
 antipattern examples: 1477 evaluated, 138 failed, 0 target-missed, 0 skipped [22.1s]`).
 
+Headline superseded: the r27 addendum in `docs/attributions/pt-pt-suite-r27.md` measured
+3441/3709 (129 main + 139 antipattern) on the refreshed tree, and the 2026-12-12
+post-promotion refresh there (LT 2c9b51ea074, E1 fixed b5befda) measured style.xml
+3713/3713 (100.0%, 1477 antipattern evaluated, 0 failed). The table above is the dated
+r26 baseline.
+
 ### Harness parity gained this round
 
 `pt/example_suite.rs` now evaluates the `<example>` elements inside `<antipattern>` elements,
@@ -34,7 +40,7 @@ attach to every sub-rule key exactly like Java clears its lists only at `</ruleg
 
 ## Root causes (evidence first-hand this round)
 
-### E1. Shared og-xml bug: `regexp="no"` / `postag_regexp="no"` compile the literal string "no" as a regex
+### E1. Shared og-xml bug: `regexp="no"` / `postag_regexp="no"` compile the literal string "no" as a regex — FIXED in b5befda (2026-11-04; og-xml compiler.rs postag_source/exception paths now compile a regex only for ="yes", pinned by `regexp_no_and_postag_regexp_no_compile_as_exact_match` at compiler.rs:1209)
 
 The parser stores the attribute verbatim (`exc.regexp = Some("no")`, og-xml parser.rs:294/340),
 and the compiler then uses it as the regex source: `postag_source = … else {
@@ -189,7 +195,9 @@ Java's pass must come from the main pattern's readings — treat as Differential
 2. **Shared-owner fix E1** (og-xml compiler.rs, treat `="no"` as plain string for
    `regexp`/`postag_regexp` on tokens and exceptions), then re-run both pt suites and refresh
    this doc's headline. 148 dead tokens in style.xml, 114 in grammar.xml (pt).
-3. **Refresh `docs/attributions/pt-grammar-suite-r25.md` headline numbers**, stale since the
+3. **Refresh `docs/attributions/pt-grammar-suite-r25.md` headline numbers** — DONE (r25
+   round-26 refresh, superseded by its 2026-12-12 post-promotion refresh: grammar
+   5534/5539), stale since the
    13fd76b/34f9ec9 disambiguator wiring: grammar.xml is 5282/5492 (96.2%), no_match 181 /
    fp 23 / marker 6 (210 failures; measured this round by
    `cargo test -p og-langs --release --lib pt::example_suite::portuguese_grammar_examples_with_pt_pipeline -- --ignored --nocapture`),

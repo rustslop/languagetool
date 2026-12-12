@@ -224,9 +224,10 @@ impl TextLevelRule for EnglishRepeatedWordsRule {
 mod og_langs_support {
     pub fn english_synonyms_data() -> Option<String> {
         let candidates = [
-            "languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt",
-            "../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt",
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt",
+            std::path::PathBuf::from("languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt"),
+            std::path::PathBuf::from("../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt"),
+            std::path::PathBuf::from("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/synonyms.txt"),
         ];
         candidates
             .iter()

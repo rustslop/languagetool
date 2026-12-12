@@ -1,3 +1,4 @@
+use crate::entity_resolver::{RuleEntityResolver, path_from_lt_resource_folder};
 use crate::types::*;
 use quick_xml::Reader;
 use quick_xml::events::Event;
@@ -58,7 +59,17 @@ impl XmlRuleParser {
         xml: &str,
         base_dir: Option<&std::path::Path>,
     ) -> Result<XmlRuleFile, XmlParseError> {
-        let expanded = Self::expand_entities_with_base(xml, base_dir);
+        self.parse_with_resolver(xml, base_dir, None)
+    }
+
+    #[allow(unused_assignments, unused_variables)]
+    pub fn parse_with_resolver(
+        &self,
+        xml: &str,
+        base_dir: Option<&std::path::Path>,
+        resolver: Option<&RuleEntityResolver>,
+    ) -> Result<XmlRuleFile, XmlParseError> {
+        let expanded = Self::expand_entities_with_resolver(xml, base_dir, resolver);
         let cleaned = Self::strip_doctype(&expanded);
 
         let mut reader = Reader::from_str(&cleaned);
@@ -1368,20 +1379,63 @@ impl XmlRuleParser {
     }
 
     pub fn expand_entities_with_base(xml: &str, base_dir: Option<&std::path::Path>) -> String {
+        Self::expand_entities_with_resolver(xml, base_dir, None)
+    }
+
+    pub fn expand_entities_with_resolver(
+        xml: &str,
+        base_dir: Option<&std::path::Path>,
+        resolver: Option<&RuleEntityResolver>,
+    ) -> String {
         let mut xml = xml.to_string();
-        if let Some(base) = base_dir {
-            xml = Self::include_external_entities(&xml, base, 0);
+        if base_dir.is_some() || resolver.is_some() {
+            xml = Self::include_external_entities(&xml, base_dir, resolver, 0);
         }
         Self::expand_internal_entities(&xml)
     }
 
-    fn include_external_entities(xml: &str, base: &std::path::Path, depth: usize) -> String {
+    fn derived_resource_dir(base: &std::path::Path) -> Option<std::path::PathBuf> {
+        for ancestor in base.ancestors() {
+            if ancestor.file_name().is_some_and(|name| name == "rules") {
+                let candidate = ancestor.parent()?.join("resource");
+                if candidate.is_dir() {
+                    return Some(candidate);
+                }
+            }
+        }
+        None
+    }
+
+    fn include_external_entities(
+        xml: &str,
+        base: Option<&std::path::Path>,
+        resolver: Option<&RuleEntityResolver>,
+        depth: usize,
+    ) -> String {
         let decl = regex::Regex::new(r#"<!ENTITY\s+%\s+(\w+)\s+SYSTEM\s+"([^"]+)"\s*>"#).unwrap();
         let mut params: Vec<(String, std::path::PathBuf)> = Vec::new();
         for cap in decl.captures_iter(xml) {
             let rel = cap[2].replace('\\', "/");
-            let path = base.join(&rel);
-            if path.exists() {
+            let mut path: Option<std::path::PathBuf> = None;
+            if let Some(base) = base {
+                let naive = base.join(&rel);
+                if naive.exists() {
+                    path = Some(naive);
+                } else if rel.ends_with(".ent")
+                    && let Some(resource) = Self::derived_resource_dir(base)
+                {
+                    let candidate = resource.join(path_from_lt_resource_folder(&rel));
+                    if candidate.is_file() {
+                        path = Some(candidate);
+                    }
+                }
+            }
+            if path.is_none()
+                && let Some(resolver) = resolver
+            {
+                path = resolver.resolve(&rel);
+            }
+            if let Some(path) = path {
                 params.push((cap[1].to_string(), path));
             }
         }
@@ -1395,7 +1449,7 @@ impl XmlRuleParser {
                 continue;
             }
             if let Ok(content) = std::fs::read_to_string(&path) {
-                let expanded = Self::include_external_entities(&content, base, depth + 1);
+                let expanded = Self::include_external_entities(&content, base, resolver, depth + 1);
                 out = out.replace(&marker, &expanded);
             }
         }

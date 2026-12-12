@@ -234,14 +234,11 @@ impl TestRunner {
     }
 
     pub fn for_language(code: &str) -> Self {
-        let lt_modules =
-            Path::new("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules");
+        let lt_modules = og_langs::engine::find_lt_resource_dir().unwrap_or_default();
         let resource_dir = lt_modules.join(format!(
             "{code}/src/main/resources/org/languagetool/resource/{code}"
         ));
-        let core_resource_dir = Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
-        );
+        let core_resource_dir = og_langs::engine::find_lt_core_resource_dir().unwrap_or_default();
 
         let (tagger, disambiguator, pattern_engine) = std::thread::scope(|scope| {
             let tagger_h = scope.spawn(|| {
@@ -384,7 +381,7 @@ impl TestRunner {
                                 Some(og_tagger::hybrid_disambiguator(
                                     code,
                                     &resource_dir,
-                                    core_resource_dir,
+                                    &core_resource_dir,
                                     d,
                                 ))
                             }
@@ -409,7 +406,7 @@ impl TestRunner {
                     .map(|dict| {
                         og_rules::spelling_support::SpellingSupport::new_for_language(
                             std::sync::Arc::new(dict),
-                            core_resource_dir,
+                            &core_resource_dir,
                             &lt_modules.join("en/src/main/resources/org/languagetool/resource/en"),
                             "en",
                         )
@@ -441,7 +438,7 @@ impl TestRunner {
                     Some(
                         og_rules::spelling_support::SpellingSupport::new_for_language(
                             std::sync::Arc::new(dict),
-                            core_resource_dir,
+                            &core_resource_dir,
                             &resource_dir,
                             code,
                         ),
@@ -451,7 +448,7 @@ impl TestRunner {
                         let mut support =
                             og_rules::spelling_support::SpellingSupport::new_for_language(
                                 dictionary.clone(),
-                                core_resource_dir,
+                                &core_resource_dir,
                                 &resource_dir,
                                 "de",
                             );
@@ -462,7 +459,7 @@ impl TestRunner {
                             let base = og_spell::GermanSpeller::new(
                                 dictionary,
                                 &resource_dir,
-                                Some(core_resource_dir),
+                                Some(&core_resource_dir),
                                 None,
                                 "de-DE",
                             );
@@ -1023,8 +1020,24 @@ impl Default for TestRunner {
 pub mod test_support {
     use super::*;
 
-    pub const GRAMMAR_PATH: &str = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/en/src/main/resources/org/languagetool/rules/en/grammar.xml";
-    const DE_GRAMMAR_PATH: &str = "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/rules/de/grammar.xml";
+    fn lt_modules_root() -> std::path::PathBuf {
+        og_langs::engine::find_lt_resource_dir().unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../languagetool/languagetool-language-modules")
+        })
+    }
+
+    pub fn grammar_path() -> std::path::PathBuf {
+        og_langs::engine::grammar_xml_path("en", &lt_modules_root())
+    }
+
+    fn de_grammar_path() -> std::path::PathBuf {
+        og_langs::engine::grammar_xml_path("de", &lt_modules_root())
+    }
+
+    fn generic_grammar_path(code: &str) -> std::path::PathBuf {
+        og_langs::engine::grammar_xml_path(code, &lt_modules_root())
+    }
 
     pub fn german_runner() -> Arc<TestRunner> {
         static CELL: og_core::releasable::Releasable<TestRunner> =
@@ -1039,8 +1052,8 @@ pub mod test_support {
         static CELL: og_core::releasable::Releasable<CompiledRuleSet> =
             og_core::releasable::Releasable::new();
         og_core::releasable::shared_get_or_build(&CELL, || {
-            let path = std::path::Path::new(DE_GRAMMAR_PATH);
-            let xml = std::fs::read_to_string(path).expect("Failed to read de grammar.xml");
+            let path = de_grammar_path();
+            let xml = std::fs::read_to_string(&path).expect("Failed to read de grammar.xml");
             Some(Arc::new(
                 XmlCompiler::new()
                     .compile_file_with_base(&xml, path.parent())
@@ -1051,7 +1064,7 @@ pub mod test_support {
     }
 
     pub fn german_grammar_available() -> bool {
-        Path::new(DE_GRAMMAR_PATH).exists()
+        de_grammar_path().exists()
     }
 
     pub fn shared_runner() -> Arc<TestRunner> {
@@ -1087,8 +1100,8 @@ pub mod test_support {
         static CELL: og_core::releasable::Releasable<CompiledRuleSet> =
             og_core::releasable::Releasable::new();
         og_core::releasable::shared_get_or_build(&CELL, || {
-            let path = std::path::Path::new(GRAMMAR_PATH);
-            let xml = std::fs::read_to_string(path).expect("Failed to read grammar.xml");
+            let path = grammar_path();
+            let xml = std::fs::read_to_string(&path).expect("Failed to read grammar.xml");
             Some(Arc::new(
                 XmlCompiler::new()
                     .compile_file_with_base(&xml, path.parent())
@@ -1099,14 +1112,11 @@ pub mod test_support {
     }
 
     pub fn grammar_available() -> bool {
-        Path::new(GRAMMAR_PATH).exists()
+        grammar_path().exists()
     }
 
     pub fn generic_grammar_available(code: &str) -> bool {
-        Path::new(&format!(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/{code}/src/main/resources/org/languagetool/rules/{code}/grammar.xml"
-        ))
-        .exists()
+        generic_grammar_path(code).exists()
     }
 
     pub fn generic_grammar_rules(code: &'static str) -> std::sync::Arc<CompiledRuleSet> {
@@ -1120,9 +1130,7 @@ pub mod test_support {
         if let Some(hit) = guard.get(code).and_then(std::sync::Weak::upgrade) {
             return hit;
         }
-        let path = std::path::PathBuf::from(format!(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/{code}/src/main/resources/org/languagetool/rules/{code}/grammar.xml"
-        ));
+        let path = generic_grammar_path(code);
         let extra_files: &[&str] = match code {
             "sr" => &og_langs::sr::SR_RULE_FILES,
             "uk" => &og_langs::uk::UK_RULE_FILES,
@@ -1264,11 +1272,16 @@ mod tests {
 
     #[test]
     fn shared_german_speller_dictionary_is_reused_while_alive() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-        );
-        let first = shared_german_speller_dictionary(dir);
-        let second = shared_german_speller_dictionary(dir);
+        let dir = og_langs::engine::find_lt_resource_dir()
+            .map(|root| {
+                root.join("de/src/main/resources/org/languagetool/resource/de")
+            })
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de")
+            });
+        let first = shared_german_speller_dictionary(&dir);
+        let second = shared_german_speller_dictionary(&dir);
         match (first, second) {
             (Some(a), Some(b)) => assert!(std::sync::Arc::ptr_eq(&a, &b)),
             _ => panic!("german speller dictionary should load from {dir:?}"),
@@ -1641,7 +1654,7 @@ mod tests {
 
         eprintln!("Total examples tested: {}", summary.total);
         {
-            let xml = std::fs::read_to_string(test_support::GRAMMAR_PATH).unwrap_or_default();
+            let xml = std::fs::read_to_string(test_support::grammar_path()).unwrap_or_default();
             let mut without_comments = String::with_capacity(xml.len());
             let mut rest = xml.as_str();
             while let Some(start) = rest.find("<!--") {
@@ -3518,9 +3531,17 @@ fn trim_released_pages(freed: usize) {
 fn run_german_variant_example_suite(code: &'static str) {
     let started = std::time::Instant::now();
     let variant_dir = if code == "de-CH" { "de-CH" } else { "de-DE-AT" };
-    let path = std::path::PathBuf::from(format!(
-        "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/rules/de/{variant_dir}/grammar.xml"
-    ));
+    let path = og_langs::engine::find_lt_resource_dir()
+        .map(|root| {
+            root.join(format!(
+                "de/src/main/resources/org/languagetool/rules/de/{variant_dir}/grammar.xml"
+            ))
+        })
+        .unwrap_or_else(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+                "../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/rules/de/{variant_dir}/grammar.xml"
+            ))
+        });
     if !path.exists() {
         eprintln!("Skipping: {variant_dir} grammar.xml not found");
         return;

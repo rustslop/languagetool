@@ -244,7 +244,12 @@ impl Rule for CompoundRule {
                         }
                     }
                     if matched {
-                        matches.push(self.build_match(&self.entries[entry_idx as usize], &tokens, i, text));
+                        matches.push(self.build_match(
+                            &self.entries[entry_idx as usize],
+                            &tokens,
+                            i,
+                            text,
+                        ));
                         break;
                     }
                 }
@@ -288,7 +293,8 @@ impl CompoundRule {
                         *tail = idx as u32;
                     }
                     None => {
-                        by_first_part.insert(key.to_owned().into_boxed_str(), (idx as u32, idx as u32));
+                        by_first_part
+                            .insert(key.to_owned().into_boxed_str(), (idx as u32, idx as u32));
                     }
                 }
             }
@@ -536,7 +542,9 @@ mod tests {
         // Sweep every scalar value below plane 14 so the allocation-free
         // char-wise path is verified against std char by char.
         for cp in 0..0x30000u32 {
-            let Some(c) = char::from_u32(cp) else { continue };
+            let Some(c) = char::from_u32(cp) else {
+                continue;
+            };
             let s = c.to_string();
             let mut buf = String::new();
             push_lowercase_into(&mut buf, &s);
@@ -575,7 +583,11 @@ mod tests {
                     next => cur = next,
                 }
             }
-            assert_eq!(*chain.last().unwrap(), tail, "chain for {key:?} must end at tail");
+            assert_eq!(
+                *chain.last().unwrap(),
+                tail,
+                "chain for {key:?} must end at tail"
+            );
             assert!(
                 chain.windows(2).all(|w| w[0] < w[1]),
                 "chain out of order for {key:?}: {chain:?}"
@@ -715,9 +727,10 @@ mod tests {
                 compound_hits.len()
             );
             assert!(
-                compound_hits
+                compound_hits.iter().any(|m| m
+                    .replacements()
                     .iter()
-                    .any(|m| m.replacements().iter().any(|r| r.value().contains("part-time"))),
+                    .any(|r| r.value().contains("part-time"))),
                 "EN_COMPOUNDS must fire through the engine, got {:?}",
                 trigger.matches
             );

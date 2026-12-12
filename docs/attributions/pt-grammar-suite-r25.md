@@ -28,6 +28,13 @@ state, re-measured this round on the committed tree
 Failure artifact: `/tmp/test_failures_pt_module.txt` (210 lines, down from 270). The style.xml
 residue of the same round is documented in `docs/attributions/pt-style-suite-r26.md`.
 
+### Refresh (post-promotion, 2026-12-12, LT 2c9b51ea074)
+
+The round-25/26 rows above are dated history. Re-measured 2026-12-12 (release, --ignored):
+grammar.xml 5534/5539 (99.9%, no_match 5 / fp 0 / marker 0) at 8162 raw `<example` tags;
+pt-PT/grammar.xml in `docs/attributions/pt-pt-suite-r27.md` 3551/3554 (main 482/482,
+antipatterns 3069/3072); style.xml 3713/3713 (100.0%). E1 is FIXED in b5befda.
+
 Suite command: `cargo test -p og-test-runner --release test_real_portuguese_grammar_examples
 -- --ignored --nocapture`. The in-module measurement: `cargo test -p og-langs --release --lib
 pt::example_suite -- --ignored --nocapture`.
@@ -142,12 +149,15 @@ same dict classes (A) via `nomatch_trace` deepest-cause stalls.
    `AnyTagger::Portuguese(Arc<PortugueseTagger>)` with
    `Tagger::tag(t.as_ref(), tokens)` — mirrors `AnyTagger::Spanish`.
 4. The five unwired filter classes (table above) in the shared filter dispatch.
-5. pt message for `PunctuationMarkAtParagraphEnd2Rule` (gap's polish note; ru overrides at
-   `engine.rs:1111-1113`, pt does not): use the pt-PT bundle strings
+5. pt message for `PunctuationMarkAtParagraphEnd2Rule` — DONE 2026-12-12: message and
+   description both override with the pt-PT bundle strings
    (`MessagesBundle_pt_PT.properties:289-290`) — desc "Falta de pontuação final no final do
-   parágrafo", message "Adicione pontuação final ao fim do parágrafo.".
-6. Promote this file to `docs/attributions/pt-grammar-suite-r25.md` (or fold its content into
-   the r25 attribution round doc); the r23 doc is stale (documents the pre-port 480 set).
+   parágrafo", message "Adicione pontuação final ao fim do parágrafo." — via a new
+   `description` field + `with_description` on the rule (og-rules text_level_rules.rs) and
+   the pt arm in engine.rs (the ru message-only precedent is at engine.rs:1567). Pinned by
+   `portuguese_paragraph_end_rule_has_pt_description_and_message`.
+6. Promote this file to `docs/attributions/pt-grammar-suite-r25.md` — DONE (this file); the
+   r23 doc is stale (documents the pre-port 480 set) and stays unedited as history.
 
 ## Reproduction
 

@@ -1267,15 +1267,18 @@ mod tests {
     use crate::es::test_support::SpanishPipeline;
     use og_rules::pattern_rule::PatternRuleEngine;
     use og_xml::compiler::XmlCompiler;
-    use std::path::PathBuf;
 
     fn compiled_rules() -> std::sync::Arc<og_xml::compiler::CompiledRuleSet> {
         static RULES: og_core::releasable::Releasable<og_xml::compiler::CompiledRuleSet> =
             og_core::releasable::Releasable::new();
         og_core::releasable::shared_get_or_build(&RULES, || {
-            let path = PathBuf::from(
-                "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
-            );
+            let path = crate::es::es_rules_dir()
+                .map(|dir| dir.join("grammar.xml"))
+                .unwrap_or_else(|| {
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                        "../../languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
+                    )
+                });
             let xml = std::fs::read_to_string(&path).unwrap();
             Some(std::sync::Arc::new(
                 XmlCompiler::new()

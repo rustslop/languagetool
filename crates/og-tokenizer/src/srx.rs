@@ -409,8 +409,18 @@ pub fn shared_srx_document() -> Option<&'static Arc<SrxDocument>> {
     DOCUMENT
         .get_or_init(|| {
             let candidates = [
-                "/home/agent/opengrammar-rs/languagetool/languagetool-core/src/main/resources/org/languagetool/resource/segment.srx",
-                "languagetool/languagetool-core/src/main/resources/org/languagetool/resource/segment.srx",
+                std::path::PathBuf::from(
+                    "languagetool/languagetool-core/src/main/resources/org/languagetool/resource/segment.srx",
+                ),
+                std::path::PathBuf::from(
+                    "../languagetool/languagetool-core/src/main/resources/org/languagetool/resource/segment.srx",
+                ),
+                std::path::PathBuf::from(
+                    "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource/segment.srx",
+                ),
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                    "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource/segment.srx",
+                ),
             ];
             candidates.iter().find_map(|path| {
                 let xml = std::fs::read_to_string(path).ok()?;

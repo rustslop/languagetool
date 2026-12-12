@@ -205,12 +205,16 @@ mod tests {
         write_synthetic_ngrams(&dir).expect("synthetic TSVs written");
         for order in 1..=3 {
             let tsv = std::fs::read_to_string(dir.join(format!("{order}grams.tsv"))).unwrap();
-            let keys: Vec<&str> = tsv.lines().map(|line| line.split('\t').next().unwrap()).collect();
+            let keys: Vec<&str> = tsv
+                .lines()
+                .map(|line| line.split('\t').next().unwrap())
+                .collect();
             // 2-letter filler words collide heavily in a 676-word space, so
             // the deduped 1-gram file lands around 84k rows.
             assert!(keys.len() > 80_000, "order {order}: {}", keys.len());
             assert!(
-                keys.windows(2).all(|pair| pair[0].as_bytes() < pair[1].as_bytes()),
+                keys.windows(2)
+                    .all(|pair| pair[0].as_bytes() < pair[1].as_bytes()),
                 "order {order} is strictly ascending"
             );
             assert!(keys.iter().all(|key| key.split(' ').count() == order));

@@ -433,7 +433,8 @@ pub fn shared_dictionary(
         std::sync::Mutex<HashMap<PathBuf, std::sync::Weak<MorfologikDictionary>>>,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
-    let key = resource_dir.join(format!("{dict_stem}.dict"));
+    let raw_key = resource_dir.join(format!("{dict_stem}.dict"));
+    let key = std::fs::canonicalize(&raw_key).unwrap_or(raw_key);
     let mut guard = cache.lock().unwrap();
     if let Some(dict) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(dict);
@@ -611,11 +612,11 @@ mod tests {
 
     fn resource_dir(lang: &str) -> Option<std::path::PathBuf> {
         [
-            format!("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}"),
-            format!("languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}")),
+            std::path::PathBuf::from(format!("languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}")),
+            std::path::PathBuf::from(format!("../../languagetool/languagetool-language-modules/{lang}/src/main/resources/org/languagetool/resource/{lang}")),
         ]
         .into_iter()
-        .map(std::path::PathBuf::from)
         .find(|p| p.exists())
     }
 
@@ -748,10 +749,8 @@ mod tests {
 mod ar_lookup_probe {
     #[test]
     fn probe() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar",
-        );
-        let t = crate::GenericTagger::from_resource_dir(dir, "arabic");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ar/src/main/resources/org/languagetool/resource/ar");
+        let t = crate::GenericTagger::from_resource_dir(&dir, "arabic");
         for w in [
             "\u{645}\u{644}\u{64a}\u{648}\u{646}\u{64a}\u{646}",
             "\u{648}\u{645}\u{626}\u{62a}\u{627}\u{646}",

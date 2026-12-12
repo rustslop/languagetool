@@ -847,11 +847,11 @@ mod tests {
 
     fn de_resource_dir() -> std::path::PathBuf {
         [
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
-            "languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de",
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de"),
+            std::path::PathBuf::from("languagetool/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de"),
+
         ]
-        .iter()
-        .map(std::path::PathBuf::from)
+        .into_iter()
         .find(|p| p.join("german.dict").exists())
         .expect("german resources")
     }

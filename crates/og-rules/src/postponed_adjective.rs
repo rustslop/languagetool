@@ -2113,25 +2113,21 @@ mod tests {
     type Case<'a> = (Vec<AnalyzedTokenReadings>, usize, Option<Vec<&'a str>>);
 
     fn pl_synth() -> Option<LangSynthesizer> {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl",
-        );
-        LangSynthesizer::for_language(dir, "pl")
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/pl/src/main/resources/org/languagetool/resource/pl");
+        LangSynthesizer::for_language(&dir, "pl")
     }
 
     #[test]
     fn ca_synth_degrades_to_none_while_dict_absent() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ca/src/main/resources/org/languagetool/resource/ca",
-        );
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ca/src/main/resources/org/languagetool/resource/ca");
         if dir.join("ca-ES_synth.dict").is_file() {
             assert!(
-                LangSynthesizer::for_language(dir, "ca").is_some(),
+                LangSynthesizer::for_language(&dir, "ca").is_some(),
                 "with ca-ES_synth.dict present the ca arm must construct"
             );
         } else {
             assert!(
-                LangSynthesizer::for_language(dir, "ca").is_none(),
+                LangSynthesizer::for_language(&dir, "ca").is_none(),
                 "ca must degrade to None while ca-ES_synth.dict is absent"
             );
         }
@@ -2259,10 +2255,8 @@ mod tests {
 
     #[test]
     fn ro_synthesizes_forms_from_romanian_synth_dict() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ro/src/main/resources/org/languagetool/resource/ro",
-        );
-        let Some(synth) = LangSynthesizer::for_language(dir, "ro") else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ro/src/main/resources/org/languagetool/resource/ro");
+        let Some(synth) = LangSynthesizer::for_language(&dir, "ro") else {
             return;
         };
         assert_eq!(
@@ -2301,10 +2295,8 @@ mod tests {
 
     #[test]
     fn ro_synthesizes_regex_tags_over_possible_tags() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/ro/src/main/resources/org/languagetool/resource/ro",
-        );
-        let Some(synth) = LangSynthesizer::for_language(dir, "ro") else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/ro/src/main/resources/org/languagetool/resource/ro");
+        let Some(synth) = LangSynthesizer::for_language(&dir, "ro") else {
             return;
         };
         let re = Regex::new("V0p2000izf|V0p3000izf").unwrap();
@@ -2316,10 +2308,8 @@ mod tests {
 
     #[test]
     fn gl_synthesizes_forms_from_galician_synth_dict() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/gl/src/main/resources/org/languagetool/resource/gl",
-        );
-        let Some(synth) = LangSynthesizer::for_language(dir, "gl") else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/gl/src/main/resources/org/languagetool/resource/gl");
+        let Some(synth) = LangSynthesizer::for_language(&dir, "gl") else {
             return;
         };
         assert_eq!(
@@ -2334,10 +2324,8 @@ mod tests {
 
     #[test]
     fn sk_synthesizes_forms_from_slovak_synth_dict() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk",
-        );
-        let Some(synth) = LangSynthesizer::for_language(dir, "sk") else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/sk/src/main/resources/org/languagetool/resource/sk");
+        let Some(synth) = LangSynthesizer::for_language(&dir, "sk") else {
             return;
         };
         assert_eq!(
@@ -2372,10 +2360,8 @@ mod tests {
 
     #[test]
     fn it_synthesizes_forms_from_italian_synth_dict() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it",
-        );
-        let Some(synth) = LangSynthesizer::for_language(dir, "it") else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/it/src/main/resources/org/languagetool/resource/it");
+        let Some(synth) = LangSynthesizer::for_language(&dir, "it") else {
             return;
         };
         assert_eq!(
@@ -2398,10 +2384,8 @@ mod tests {
 
     #[test]
     fn sv_synthesizes_forms_from_swedish_synth_dict() {
-        let dir = std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/sv/src/main/resources/org/languagetool/resource/sv",
-        );
-        let Some(synth) = LangSynthesizer::for_language(dir, "sv") else {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languagetool/languagetool-language-modules/sv/src/main/resources/org/languagetool/resource/sv");
+        let Some(synth) = LangSynthesizer::for_language(&dir, "sv") else {
             return;
         };
         assert_eq!(
@@ -2423,12 +2407,11 @@ mod tests {
         );
     }
     fn lang_dir(module: &str) -> std::path::PathBuf {
-        std::path::Path::new(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules",
-        )
-        .join(module)
-        .join("src/main/resources/org/languagetool/resource")
-        .join(module)
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules")
+            .join(module)
+            .join("src/main/resources/org/languagetool/resource")
+            .join(module)
     }
 
     fn tagged(text: &str, lemma: &str, tags: &[&str]) -> AnalyzedTokenReadings {

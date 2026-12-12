@@ -87,8 +87,14 @@ pub struct RuleMatchRule {
     urls: Vec<RuleMatchUrl>,
     #[serde(default)]
     category: Category,
+    #[serde(default, rename = "isPremium", skip_serializing_if = "is_false")]
+    is_premium: bool,
     #[serde(default, skip_serializing)]
     picky: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl RuleMatchRule {
@@ -101,8 +107,18 @@ impl RuleMatchRule {
             issue_type: "grammar".to_string(),
             urls: Vec::new(),
             category: Category::new("MISC", "Miscellaneous"),
+            is_premium: false,
             picky: false,
         }
+    }
+
+    pub fn with_is_premium(mut self, is_premium: bool) -> Self {
+        self.is_premium = is_premium;
+        self
+    }
+
+    pub fn is_premium(&self) -> bool {
+        self.is_premium
     }
 
     pub fn with_picky(mut self, picky: bool) -> Self {
@@ -510,7 +526,7 @@ pub struct ExtendedSentenceRange {
     #[serde(rename = "from")]
     pub from_offset: usize,
     pub to: usize,
-    #[serde(default)]
+    #[serde(default, rename = "detectedLanguages")]
     pub detected_languages: Vec<DetectedLanguageRate>,
 }
 
@@ -592,9 +608,42 @@ mod json_shape_tests {
         assert!(json.get("shortMessage").is_none());
         assert!(json["rule"].get("subId").is_none());
         assert!(json["rule"].get("sourceFile").is_none());
+        assert!(json["rule"].get("isPremium").is_none());
         assert!(json["rule"].get("urls").is_none());
         assert!(json["type"].is_object());
         assert_eq!(json["type"]["typeName"], "Other");
+    }
+
+    #[test]
+    fn premium_rule_serializes_is_premium_only_when_true() {
+        let rule = RuleMatchRule::new("X", "Y").with_is_premium(true);
+        assert!(rule.is_premium());
+        let m = RuleMatch::new("m", 0, 1, rule, RuleMatchContext::new("m", 0, 1));
+        let json = serde_json::to_value(&m).unwrap();
+        assert_eq!(json["rule"]["isPremium"], true);
+        let rule = RuleMatchRule::new("X", "Y").with_is_premium(false);
+        assert!(!rule.is_premium());
+        let m = RuleMatch::new("m", 0, 1, rule, RuleMatchContext::new("m", 0, 1));
+        let json = serde_json::to_value(&m).unwrap();
+        assert!(json["rule"].get("isPremium").is_none());
+    }
+
+    #[test]
+    fn extended_range_serializes_detected_languages_with_java_name() {
+        let range = ExtendedSentenceRange {
+            from_offset: 0,
+            to: 5,
+            detected_languages: vec![DetectedLanguageRate {
+                language: "fr".to_string(),
+                rate: 1.0,
+            }],
+        };
+        let json = serde_json::to_value(&range).unwrap();
+        assert_eq!(json["from"], 0);
+        assert_eq!(json["to"], 5);
+        assert_eq!(json["detectedLanguages"][0]["language"], "fr");
+        assert_eq!(json["detectedLanguages"][0]["rate"], 1.0);
+        assert!(json.get("detected_languages").is_none());
     }
 
     #[test]

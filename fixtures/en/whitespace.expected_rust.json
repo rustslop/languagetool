@@ -1,0 +1,95 @@
+{
+  "matches": [
+    {
+      "context": {
+        "length": 20,
+        "offset": 0,
+        "text": "Word  word   spaced."
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 2,
+      "message": "There is duplicated whitespace.",
+      "offset": 4,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": " "
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "TYPOGRAPHY",
+          "name": "Typography"
+        },
+        "description": "Whitespace repetition",
+        "id": "WHITESPACE_RULE",
+        "issueType": "whitespace"
+      },
+      "type": {
+        "typeName": "Other"
+      }
+    },
+    {
+      "context": {
+        "length": 20,
+        "offset": 0,
+        "text": "Word  word   spaced."
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 4,
+      "message": "Possible word repetition: 'word'",
+      "offset": 6,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": "word"
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "MISC",
+          "name": "Miscellaneous"
+        },
+        "description": "Word repetition",
+        "id": "ENGLISH_WORD_REPEAT_RULE",
+        "issueType": "redundancy"
+      },
+      "sentence": "Word  word   spaced.",
+      "type": {
+        "typeName": "Other"
+      }
+    },
+    {
+      "context": {
+        "length": 20,
+        "offset": 0,
+        "text": "Word  word   spaced."
+      },
+      "contextForSureMatch": -1,
+      "ignoreForIncompleteSentence": false,
+      "length": 3,
+      "message": "There is duplicated whitespace.",
+      "offset": 10,
+      "replacements": [
+        {
+          "shortDescription": null,
+          "value": " "
+        }
+      ],
+      "rule": {
+        "category": {
+          "id": "TYPOGRAPHY",
+          "name": "Typography"
+        },
+        "description": "Whitespace repetition",
+        "id": "WHITESPACE_RULE",
+        "issueType": "whitespace"
+      },
+      "type": {
+        "typeName": "Other"
+      }
+    }
+  ]
+}

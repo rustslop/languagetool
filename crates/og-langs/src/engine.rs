@@ -159,6 +159,17 @@ impl Rule for XmlPatternRule {
     }
 }
 
+pub struct RuleInfo {
+    pub id: String,
+    pub description: String,
+    pub category_id: String,
+    pub category_name: String,
+    pub issue_type: String,
+    pub is_default_on: bool,
+    pub is_text_level: bool,
+    pub is_dictionary_based_spelling: bool,
+}
+
 pub struct LanguageEngine {
     language: Language,
     rules: Vec<Arc<dyn Rule>>,
@@ -842,6 +853,7 @@ impl LanguageEngine {
             let rules_dir = lt_root.join(format!(
                 "pt/src/main/resources/org/languagetool/rules/pt/{variant_dir}"
             ));
+            let resolver = og_xml::RuleEntityResolver::from_lt_modules_root(&lt_root);
             for file in ["grammar.xml", "style.xml"] {
                 let path = rules_dir.join(file);
                 if !path.exists() {
@@ -849,7 +861,9 @@ impl LanguageEngine {
                 }
                 if let Ok(xml) = std::fs::read_to_string(&path) {
                     let compiler = XmlCompiler::new();
-                    if let Ok(rule_set) = compiler.compile_file(&xml) {
+                    if let Ok(rule_set) =
+                        compiler.compile_file_with_resolver(&xml, Some(&rules_dir), Some(&resolver))
+                    {
                         rules.extend(rule_set.rules.into_iter().map(|compiled| {
                             Arc::new(XmlPatternRule::with_spelling(
                                 compiled,
@@ -1323,6 +1337,7 @@ impl LanguageEngine {
                     Arc::new(og_rules::text_level_rules::EmptyLineRule::new()),
                     Arc::new(
                         og_rules::text_level_rules::PunctuationMarkAtParagraphEnd2Rule::new()
+                            .with_description("Falta de pontuação final no final do parágrafo")
                             .with_message("Adicione pontuação final ao fim do parágrafo."),
                     ),
                 ]);
@@ -1977,6 +1992,42 @@ impl LanguageEngine {
         self.rules.len()
     }
 
+    pub fn rule_infos(&self) -> Vec<RuleInfo> {
+        let mut infos: Vec<RuleInfo> = self
+            .rules
+            .iter()
+            .map(|rule| {
+                let category = rule.category();
+                RuleInfo {
+                    id: rule.id().to_string(),
+                    description: rule.description().to_string(),
+                    category_id: category.id().as_str().to_string(),
+                    category_name: category.name().to_string(),
+                    issue_type: rule.issue_type().as_str().to_string(),
+                    is_default_on: rule.is_default_on(),
+                    is_text_level: false,
+                    is_dictionary_based_spelling: rule.is_dictionary_based_spelling_rule()
+                        || og_core::is_spelling_rule_id(rule.id()),
+                }
+            })
+            .collect();
+        infos.extend(self.text_level_rules.iter().map(|rule| {
+            let category = rule.category();
+            RuleInfo {
+                id: rule.id().to_string(),
+                description: rule.description().to_string(),
+                category_id: category.id().as_str().to_string(),
+                category_name: category.name().to_string(),
+                issue_type: rule.issue_type().as_str().to_string(),
+                is_default_on: rule.is_default_on(),
+                is_text_level: true,
+                is_dictionary_based_spelling: rule.is_dictionary_based_spelling_rule()
+                    || og_core::is_spelling_rule_id(rule.id()),
+            }
+        }));
+        infos
+    }
+
     pub fn rule_ids(&self) -> Vec<&str> {
         self.rules.iter().map(|r| r.id()).collect()
     }
@@ -2005,8 +2056,9 @@ fn shared_german_spelling_support(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(hit) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(hit) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(hit);
     }
     let mut support = og_rules::spelling_support::SpellingSupport::new_for_language(
@@ -2021,7 +2073,7 @@ fn shared_german_spelling_support(
         support = support.with_german_rule_speller(filter_speller);
     }
     let support = std::sync::Arc::new(support);
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&support));
+    guard.insert(key, Arc::downgrade(&support));
     Some(support)
 }
 
@@ -2036,8 +2088,9 @@ fn shared_german_rule_speller(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(hit) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(hit) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(hit);
     }
     let country = if resource_dir.join("hunspell/de_DE.aff").exists() {
@@ -2056,7 +2109,7 @@ fn shared_german_rule_speller(
         base.with_shared_data(dict.clone(), country)
             .with_hunspell_core(std::sync::Arc::new(checker)),
     );
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&speller));
+    guard.insert(key, Arc::downgrade(&speller));
     Some(speller)
 }
 
@@ -2072,8 +2125,9 @@ fn shared_german_speller(
         >,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(hit) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(hit) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(hit);
     }
     let speller = Arc::new(og_spell::GermanSpeller::new(
@@ -2083,7 +2137,7 @@ fn shared_german_speller(
         tagger,
         "de-DE",
     ));
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&speller));
+    guard.insert(key, Arc::downgrade(&speller));
     Some(speller)
 }
 
@@ -2092,8 +2146,9 @@ fn shared_german_speller_dictionary(resource_dir: &Path) -> Option<Arc<og_spell:
         std::sync::Mutex<std::collections::HashMap<PathBuf, std::sync::Weak<og_spell::Dictionary>>>,
     > = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
+    let key = std::fs::canonicalize(resource_dir).unwrap_or_else(|_| resource_dir.to_path_buf());
     let mut guard = cache.lock().unwrap();
-    if let Some(dict) = guard.get(resource_dir).and_then(std::sync::Weak::upgrade) {
+    if let Some(dict) = guard.get(&key).and_then(std::sync::Weak::upgrade) {
         return Some(dict);
     }
     let shared = og_tagger::german_tagger::shared_german_dictionary(resource_dir);
@@ -2120,7 +2175,7 @@ fn shared_german_speller_dictionary(resource_dir: &Path) -> Option<Arc<og_spell:
         return None;
     }
     let dict = Arc::new(dict);
-    guard.insert(resource_dir.to_path_buf(), Arc::downgrade(&dict));
+    guard.insert(key, Arc::downgrade(&dict));
     Some(dict)
 }
 
@@ -2386,7 +2441,34 @@ pub(crate) fn engine_build_guard() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+fn lt_core_resource_dir_from_modules_root(root: &Path) -> PathBuf {
+    let parent = root.parent().unwrap_or_else(|| Path::new(""));
+    parent.join("languagetool-core/src/main/resources/org/languagetool/resource")
+}
+
+fn resolved_lt_core_dir(dir: &Path) -> Option<PathBuf> {
+    if dir.join("segment.srx").is_file() || dir.is_dir() {
+        Some(dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()))
+    } else {
+        None
+    }
+}
+
 pub fn find_lt_core_resource_dir() -> Option<PathBuf> {
+    if let Ok(root) = std::env::var("OG_LT_CORE_RESOURCE_ROOT")
+        && !root.is_empty()
+        && let Some(resolved) = resolved_lt_core_dir(Path::new(&root))
+    {
+        return Some(resolved);
+    }
+    if let Ok(root) = std::env::var("OG_LT_RESOURCE_ROOT")
+        && !root.is_empty()
+        && let Some(resolved_root) = lt_root_from_env_value(Path::new(&root))
+        && let Some(resolved) =
+            resolved_lt_core_dir(&lt_core_resource_dir_from_modules_root(&resolved_root))
+    {
+        return Some(resolved);
+    }
     let candidates = [
         PathBuf::from(
             "languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
@@ -2395,24 +2477,44 @@ pub fn find_lt_core_resource_dir() -> Option<PathBuf> {
             "../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         ),
         PathBuf::from(
-            "/home/agent/opengrammar-rs/languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+        ),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
         ),
     ];
     for candidate in &candidates {
-        if candidate.exists() {
-            return candidate.canonicalize().ok();
+        if let Some(resolved) = resolved_lt_core_dir(candidate) {
+            return Some(resolved);
         }
     }
     None
 }
 
+fn lt_root_from_env_value(root: &Path) -> Option<PathBuf> {
+    let probe = root.join("en/src/main/resources/org/languagetool/resource/en");
+    if probe.is_dir() {
+        Some(root.canonicalize().unwrap_or_else(|_| root.to_path_buf()))
+    } else {
+        None
+    }
+}
+
 pub fn find_lt_resource_dir() -> Option<PathBuf> {
+    if let Ok(root) = std::env::var("OG_LT_RESOURCE_ROOT")
+        && !root.is_empty()
+        && let Some(resolved) = lt_root_from_env_value(Path::new(&root))
+    {
+        return Some(resolved);
+    }
     let candidates = [
         PathBuf::from("languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool/languagetool-language-modules"),
+        PathBuf::from("../../languagetool/languagetool-language-modules"),
         PathBuf::from("../languagetool-language-modules"),
         PathBuf::from("../../languagetool-language-modules"),
-        PathBuf::from("/home/agent/opengrammar-rs/languagetool/languagetool-language-modules"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules"),
     ];
     for candidate in &candidates {
         if candidate.exists() {
@@ -2446,6 +2548,31 @@ mod tests {
 
     fn build_engine(code: &str) -> Option<std::sync::Arc<LanguageEngine>> {
         LanguageEngine::shared_for_code(code)
+    }
+
+    #[test]
+    fn lt_core_dir_derives_from_modules_root() {
+        let root = Path::new("/some/checkout/languagetool/languagetool-language-modules");
+        assert_eq!(
+            lt_core_resource_dir_from_modules_root(root),
+            Path::new(
+                "/some/checkout/languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            ),
+        );
+        let relative = Path::new("languagetool/languagetool-language-modules");
+        assert_eq!(
+            lt_core_resource_dir_from_modules_root(relative),
+            Path::new(
+                "languagetool/languagetool-core/src/main/resources/org/languagetool/resource",
+            ),
+        );
+    }
+
+    #[test]
+    fn resolved_lt_core_dir_probes_segment_srx_and_dir() {
+        assert!(resolved_lt_core_dir(Path::new("/nonexistent-lt-core-dir-xyz")).is_none());
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(resolved_lt_core_dir(manifest).is_some());
     }
 
     #[test]
@@ -3834,8 +3961,77 @@ mod tests {
             !pt_br_ids.contains(&"PT_AGREEMENT_REPLACE".to_string()),
             "pt-BR variant must not carry PT_AGREEMENT_REPLACE"
         );
+        assert!(
+            pt_pt_ids.contains(&"COM_OS_MELHORES_CUMPRIMENTOS".to_string()),
+            "pt-PT variant must carry COM_OS_MELHORES_CUMPRIMENTOS from pt-PT/style.xml"
+        );
         assert_eq!(pt_pt.language.code(), "pt-PT");
         assert_eq!(pt_br.language.code(), "pt-BR");
+    }
+
+    #[test]
+    fn portuguese_pt_variant_expands_ent_dependent_rules() {
+        let _release_guard = crate::release_guard();
+        let base = build_engine("pt").expect("pt base engine");
+        let pt_pt = base.portuguese_variant("pt-PT");
+        let mut request = og_core::CheckRequest::new(
+            "Ter em conta o facto do aluno saber.",
+            og_core::Language::PortuguesePt,
+        );
+        request.enabled_rules = vec!["CONTRAÇÃO_DO_DE_O_INFINITIVO_PT_PT".to_string()];
+        let result = pt_pt.check_with_request(&request);
+        let hits: Vec<&og_core::RuleMatch> = result
+            .matches
+            .iter()
+            .filter(|m| m.rule().id() == "CONTRAÇÃO_DO_DE_O_INFINITIVO_PT_PT")
+            .collect();
+        assert_eq!(
+            hits.len(),
+            1,
+            "the pt-PT variant must expand .ent entities (expressao_invariavel_com_DE) so the ent-dependent rule fires, got {:?}",
+            result
+                .matches
+                .iter()
+                .map(|m| m.rule().id())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!((hits[0].offset(), hits[0].length()), (15, 8));
+    }
+
+    #[test]
+    fn portuguese_paragraph_end_rule_has_pt_description_and_message() {
+        let _release_guard = crate::release_guard();
+        let engine = build_engine("pt").expect("pt base engine");
+        let rule = engine
+            .text_level_rules
+            .iter()
+            .find(|r| r.id() == "PUNCTUATION_PARAGRAPH_END2")
+            .expect("pt engine must carry PUNCTUATION_PARAGRAPH_END2");
+        assert_eq!(
+            rule.description(),
+            "Falta de pontuação final no final do parágrafo"
+        );
+        let text = "one two three four five six seven eight nine ten words end";
+        let mut sentence = AnalyzedSentence::new(text, 0, text.len());
+        let tokens: Vec<AnalyzedTokenReadings> = text
+            .split(' ')
+            .scan(0usize, |pos, piece| {
+                let start = text[*pos..].find(piece).map(|i| *pos + i).unwrap_or(*pos);
+                *pos = start + piece.len();
+                Some(AnalyzedTokenReadings::new(AnalyzedToken::new(
+                    piece,
+                    start,
+                    start + piece.len(),
+                )))
+            })
+            .collect();
+        sentence.set_tokens(tokens);
+        let matches = rule.match_text("", &[sentence]);
+        assert_eq!(matches.len(), 1);
+        assert_eq!(
+            matches[0].message(),
+            "Adicione pontuação final ao fim do parágrafo."
+        );
     }
 
     #[test]
@@ -4178,15 +4374,28 @@ mod tests {
         );
         let result = engine.check("la casa és gran.");
         let ids: Vec<&str> = result.matches.iter().map(|m| m.rule().id()).collect();
-        assert_eq!(
-            ids,
-            vec!["CA_SPLIT_WORDS"],
-            "with the manual added.txt dictionary every common word stays UNKNOWN so \
-             CA_MULTITOKEN_SPELLING_FOUR fires pre-filter exactly like the module pipeline, \
-             but Catalan.java:303 gives CA_SPLIT_WORDS 30 over the -95 of \
-             Catalan.java:522-523, so the ca overlap resolution keeps only CA_SPLIT_WORDS: \
-             {ids:?}"
-        );
+        let ca_dict_present = crate::ca::tagger::ca_resource_dir()
+            .map(|dir| dir.join("ca-ES.dict").exists())
+            .unwrap_or(false);
+        if ca_dict_present {
+            assert_eq!(
+                ids,
+                vec!["UPPERCASE_SENTENCE_START", "TOTS_ELS_DIACRITICS"],
+                "with ca-ES.dict loaded the common words are tagged, so \
+                 CA_MULTITOKEN_SPELLING_FOUR and CA_SPLIT_WORDS do not fire and the \
+                 overlap resolution keeps the sentence-start and diacritics rules: {ids:?}"
+            );
+        } else {
+            assert_eq!(
+                ids,
+                vec!["CA_SPLIT_WORDS"],
+                "with the manual added.txt dictionary every common word stays UNKNOWN so \
+                 CA_MULTITOKEN_SPELLING_FOUR fires pre-filter exactly like the module pipeline, \
+                 but Catalan.java:303 gives CA_SPLIT_WORDS 30 over the -95 of \
+                 Catalan.java:522-523, so the ca overlap resolution keeps only CA_SPLIT_WORDS: \
+                 {ids:?}"
+            );
+        }
         let result = engine.check("Aix\u{f2} \u{e9}s (impossible. ");
         let brackets: Vec<_> = result
             .matches
@@ -4565,6 +4774,90 @@ mod tests {
         assert!(gb_ids.iter().any(|i| i == "MORFOLOGIK_RULE_EN_GB"));
         assert!(!gb_ids.iter().any(|i| i == "MORFOLOGIK_RULE_EN_US"));
         assert_eq!(gb.language().code(), "en-GB");
+    }
+
+    #[test]
+    fn rule_infos_cover_sentence_and_text_level_rules_in_order() {
+        let mut engine = LanguageEngine::new(Language::English);
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+        <rules lang="en">
+            <category id="GRAMMAR" name="Grammar">
+                <rule id="TEST_RULE" name="Test">
+                    <pattern>
+                        <token>their</token>
+                    </pattern>
+                    <message>Did you mean there?</message>
+                </rule>
+            </category>
+        </rules>"#;
+        engine.load_xml_rules(xml).unwrap();
+        let text_rule: Arc<dyn TextLevelRule> =
+            Arc::new(og_rules::text_level_rules::MultipleWhitespaceRule::new());
+        engine.add_text_level_rule(text_rule);
+        let infos = engine.rule_infos();
+        assert_eq!(infos.len(), 2);
+        assert_eq!(infos[0].id, "TEST_RULE");
+        assert_eq!(infos[0].category_id, "GRAMMAR");
+        assert_eq!(infos[0].category_name, "Grammar");
+        assert!(!infos[0].issue_type.is_empty());
+        assert!(!infos[0].is_text_level);
+        assert!(!infos[0].is_dictionary_based_spelling);
+        assert!(infos[1].is_text_level);
+        assert_eq!(infos[1].id, engine.text_level_rule_ids()[0]);
+    }
+
+    #[test]
+    fn rule_infos_marks_german_spelling_rules_as_dictionary_based() {
+        let mut engine = LanguageEngine::new(Language::German);
+        let speller = Arc::new(og_spell::GermanSpeller::new(
+            Arc::new(og_spell::Dictionary::new()),
+            Path::new("nonexistent-de-resources"),
+            None,
+            None,
+            "de-DE",
+        ));
+        engine.add_rule(Arc::new(og_spell::GermanSpellerRule::new(
+            Arc::clone(&speller),
+            "MORFOLOGIK_RULE_DE_DE",
+        )));
+        engine.add_rule(Arc::new(og_spell::GermanSpellerRule::new(
+            speller,
+            "AUSTRIAN_GERMAN_SPELLER_RULE",
+        )));
+        let infos = engine.rule_infos();
+        let german: Vec<_> = infos
+            .iter()
+            .filter(|i| {
+                matches!(
+                    i.id.as_str(),
+                    "MORFOLOGIK_RULE_DE_DE" | "AUSTRIAN_GERMAN_SPELLER_RULE"
+                )
+            })
+            .collect();
+        assert_eq!(german.len(), 2);
+        assert!(
+            german.iter().all(|i| i.is_dictionary_based_spelling),
+            "German spelling rules must be dictionary-based"
+        );
+    }
+
+    #[test]
+    fn lt_root_from_env_value_requires_the_en_probe_dir() {
+        let root = std::env::temp_dir().join(format!(
+            "og_lt_root_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let probe = root.join("en/src/main/resources/org/languagetool/resource/en");
+        assert!(lt_root_from_env_value(&root).is_none());
+        std::fs::create_dir_all(&probe).unwrap();
+        let resolved = lt_root_from_env_value(&root).expect("valid lt root");
+        assert_eq!(resolved, root.canonicalize().unwrap());
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(lt_root_from_env_value(&root).is_none());
     }
 
     #[test]

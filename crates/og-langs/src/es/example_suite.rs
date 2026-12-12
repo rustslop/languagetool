@@ -6,15 +6,20 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 fn grammar_path() -> PathBuf {
-    PathBuf::from(
-        "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
-    )
+    crate::es::es_rules_dir()
+        .map(|dir| dir.join("grammar.xml"))
+        .unwrap_or_else(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                "../../languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/grammar.xml",
+            )
+        })
 }
 
 fn style_path() -> PathBuf {
-    PathBuf::from(
-        "/home/agent/opengrammar-rs/languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/style.xml",
-    )
+    crate::es::es_rules_dir().map(|dir| dir.join("style.xml")).unwrap_or_else(|| {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../languagetool/languagetool-language-modules/es/src/main/resources/org/languagetool/rules/es/style.xml")
+    })
 }
 
 fn build_pattern_engine() -> PatternRuleEngine {

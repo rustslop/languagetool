@@ -465,7 +465,8 @@ mod tests {
     use og_languagemodel::DiskLanguageModel;
 
     fn model() -> Option<Arc<DiskLanguageModel>> {
-        let dir = std::path::PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/en");
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ngram-data/extracted/en");
         if !dir.join("2grams.tsv").exists() {
             return None;
         }
@@ -487,7 +488,8 @@ mod tests {
 
     #[test]
     fn false_friend_rule_loads_l2_data() {
-        let dir = std::path::PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/en");
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ngram-data/extracted/en");
         if !dir.join("2grams.tsv").exists() {
             eprintln!("Skipping: en model data not present");
             return;
@@ -505,7 +507,8 @@ mod tests {
 
     #[test]
     fn german_confusion_rule_loads() {
-        let dir = std::path::PathBuf::from("/home/agent/opengrammar-rs/ngram-data/extracted/de");
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ngram-data/extracted/de");
         if !dir.join("2grams.tsv").exists() {
             eprintln!("Skipping: de model data not present");
             return;

@@ -22,9 +22,10 @@ pub fn to_ascii_perl_classes(pattern: &str) -> Option<String> {
 }
 
 fn contains_perl_class_syntax(pattern: &str) -> bool {
-    pattern.as_bytes().windows(2).any(|pair| {
-        pair[0] == b'\\' && matches!(pair[1], b'd' | b'D' | b'w' | b'W' | b's' | b'S')
-    })
+    pattern
+        .as_bytes()
+        .windows(2)
+        .any(|pair| pair[0] == b'\\' && matches!(pair[1], b'd' | b'D' | b'w' | b'W' | b's' | b'S'))
 }
 
 fn rewrite(ast: &mut Ast) -> Option<()> {

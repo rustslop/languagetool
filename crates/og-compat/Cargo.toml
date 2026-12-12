@@ -3,6 +3,10 @@ name = "og-compat"
 version.workspace = true
 edition.workspace = true
 
+[[bin]]
+name = "og-compat"
+path = "src/main.rs"
+
 [dependencies]
 og-core = { workspace = true }
 og-api = { workspace = true }
@@ -12,3 +16,10 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 chrono = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tower = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+tokio = { workspace = true }
