@@ -1,3 +1,7 @@
+> **Frozen historical snapshot — 2026-05-27.** This audit is no longer maintained and is superseded as a living document by [compatibility-matrix.md](compatibility-matrix.md) (see also [rust-plan.md](rust-plan.md)). The body below is preserved verbatim for history; do not edit it to chase current status.
+>
+> Key claims below that have since been superseded: `motherTongue` was listed as a dead parameter — it is now wired; `extendedSentenceRanges` was listed as always empty — it is now populated (with camelCase `detectedLanguages`); `RuleMatchRule.sourceFile` was listed as missing — it has since been added for XML rules; the audit describes 1 of 37 languages — there are now 35 short-code engines (48 `ENGINE_CODES`, 45 canonical engines); and the audit lists no CI — workflows now exist (benchmarks, release, resources, and the test workflow [ci.yml](../.github/workflows/ci.yml)).
+
 # OpenGrammar-RS Audit Report
 
 **Date:** 2026-05-27 (updated)
