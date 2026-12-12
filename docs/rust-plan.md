@@ -1,24 +1,33 @@
-# Progress (updated 2026-05-27)
+# Progress (updated 2026-12-12)
 
-See `rust-audit.md` for the full detailed audit with compatibility matrix and port lists.
+The living parity ledger is [compatibility-matrix.md](compatibility-matrix.md);
+[rust-audit.md](rust-audit.md) is a frozen 2026-05-27 snapshot kept for
+history and superseded by the matrix for all current claims.
 
-| Phase | Status | % | Notes |
-|-------|--------|---|-------|
-| 0 — Source audit | STARTED | 40% | Compatibility matrix created in rust-audit.md; port lists partially documented |
-| 1 — Rust API shell | DONE | 95% | All 3 endpoints, 10 params functional. `language.name`/`longCode`/`type` fixed |
-| 2 — Core text model | DONE | 80% | All 17 types. `default_on` honored. Missing whitespace-before, token type enum |
-| 3 — Tokenizer | PARTIAL | 70% | 200+ abbreviations. URL/email detection added. No SRX loading |
-| 4 — XML parser | DONE | 85% | `description`/`sub_id`/`<url>`/`<short>`/`corrections`/`type` now parsed |
-| 5 — Pattern rule engine | FUNCTIONAL | 80% | `sub_id`/`url`/`short_message`/`issue_type` propagated. Most filters still stubs |
-| 6 — Spellchecker | ACTIVE | 50% | Morfologik 259K full-form dict. Length-filtered suggestions. No Hunspell .aff |
-| 7 — POS/morphology | PARTIAL | 65% | Tagger traits unified. No statistical tagger |
-| 8 — Disambiguation | PARTIAL | 65% | English XML disambig works. Unify is stub |
-| 9 — Native rule ports | ACTIVE | 55% | 21 rules ported (4 generic + 17 English). Style freq, regional replace added |
-| 10 — Language modules | ENGLISH ONLY | 5% | 1 of 37 languages. No de/fr/es/pt/pl/nl modules |
-| 11 — Test suite parity | STUB | 12% | 450 unit tests passing. Heavy tests #[ignore]. No compat harness, no CI |
-| 12 — Performance | PARTIAL | 35% | Rayon + first-token index + regex cache + length-filtered suggestions |
+**Frozen upstream revision:** `LT_FROZEN_REF = 2c9b51ea0746c341fd7edabfc753b1cff1f516c7`
+(`v6.8-874`), source of truth in [release.yml](../.github/workflows/release.yml).
+Parity claims are against that revision only; a local `languagetool/`
+checkout must be clean at that ref (see [README](../README.md)).
 
-**Workspace:** 11 crates, ~58 files, ~20.8K lines of Rust.
+| Phase | Status | Evidence |
+|-------|--------|----------|
+| 0 — Source audit | Done, maintained | Frozen pin above; living ledger in compatibility-matrix.md; per-suite run notes under [attributions/](attributions/) |
+| 1 — Rust API shell | Done | Full route table in section 9 and in the matrix section 4 (check, languages, version, info, maxtextlength, configinfo, words, users/me) |
+| 2 — Core text model | Done | `og-core` types plus Checker pipeline; `extendedSentenceRanges` populated; `RuleMatchRule.sourceFile` and `isPremium` present; `CheckRequest.user_words` suppression with empty-input oracle test |
+| 3 — Tokenizer | Done | SRX sentence splitting in `og-tokenizer/src/srx.rs` plus offset-preserving word tokenization; core pack required (matrix section 3) |
+| 4 — XML parser | Done | `grammar.xml`, `style.xml`, `grammar_custom.xml` and disambiguation loaded by the engine; shared `og-xml::RuleEntityResolver` promoted into `og-xml` |
+| 5 — Pattern rule engine | Working | Full token matching including `<unify>` runtime at `pattern_rule.rs`, antipatterns, markers and Java filter ports; measured by the pinned suites in matrix section 1 |
+| 6 — Spellchecker | Working | Morfologik lookup plus Hunspell `.dic`/`.aff` in `og-spell`; data-blocked spellers lt, be, crh, ga-IE and el listed in matrix section 1 |
+| 7 — POS/morphology | Working | Per-language dictionary taggers loading upstream dictionaries; OpenNLP chunker in `og-tagger/src/opennlp.rs` |
+| 8 — Disambiguation | Working | XML disambiguator across languages, with the `<unify>` feature runtime (not a stub) |
+| 9 — Native rule ports | Working | Generic rules in `og-rules` plus per-language ports in `og-langs`; evidence is the pinned suites and attribution notes, tracked in matrix section 1 |
+| 10 — Language modules | Working | 48 `ENGINE_CODES` / 35 short codes / 45 canonical engines; measured ceilings in matrix section 1 (en and de at ceiling, pt/ca/fr/zh pinned, sv/sl/el/ga zero residue) |
+| 11 — Test suite parity | Working | Pinned per-language example suites; restored `og-compat` CLI plus `fixtures/en/` goldens; `og-bench/golden/` canary; CI test workflow alongside benchmarks/release/resources (matrix section 5) |
+| 12 — Performance | Working | `og-bench` harness and benchmarks workflow; perf campaign PRs #14-17; no stale numbers are copied here (matrix section 6) |
+
+**Workspace:** 12 crates — `og-core`, `og-api`, `og-xml`, `og-rules`,
+`og-spell`, `og-tokenizer`, `og-tagger`, `og-languagemodel`, `og-langs`,
+`og-test-runner`, `og-compat`, `og-bench`.
 
 ---
 
@@ -103,6 +112,7 @@ opengrammar-rs/
     og-langs/
     og-test-runner/
     og-compat/
+    og-bench/
 ```
 
 ## `og-core`
@@ -132,9 +142,18 @@ This crate replaces LanguageTool’s core checking abstractions such as `JLangua
 Rust HTTP server.
 
 ```txt
-POST /v2/check
-GET  /v2/languages
-GET  /v2/version
+POST/GET /v2/check
+GET      /v2/languages
+GET      /v2/version
+GET      /v2/info
+GET      /v2/maxtextlength
+GET      /v2/configinfo
+GET      /v2/words
+POST     /v2/words
+DELETE   /v2/words
+POST     /v2/words/add
+POST     /v2/words/delete
+GET      /v2/users/me
 ```
 
 Keep `/v2/check` response compatible with LanguageTool.
@@ -168,6 +187,8 @@ postags
 ```
 
 LanguageTool supports `grammar_custom.xml` alongside `grammar.xml`, using the same XML syntax and non-conflicting rule IDs, so your loader should support that too. ([dev.languagetool.org][5])
+
+Update (2026-12-12): `style.xml` and `grammar_custom.xml` are loaded by the engine alongside `grammar.xml`. The shared `og-xml::RuleEntityResolver` (`crates/og-xml/src/entity_resolver.rs`, promoted from the former Portuguese-local resolver) provides Java-faithful `.ent`-only entity resolution for compiled rule files. The `<unify>` runtime is implemented in the pattern-rule engine.
 
 ## `og-rules`
 
@@ -213,6 +234,8 @@ word frequency ranking
 language-specific spelling rules
 ```
 
+Update (2026-12-12): Morfologik dictionary lookup and Hunspell `.dic`/`.aff` parsing both exist in this crate (`og-spell/src/hunspell.rs`), plus the German and other native spellers wired by the engine.
+
 ## `og-tokenizer`
 
 Sentence splitting and tokenization.
@@ -230,6 +253,8 @@ offset preservation
 
 LanguageTool’s own older technical description is basically: take plain text, split into sentences, split sentences into words, find POS tags/base forms, then match analyzed sentences against patterns and Java rules. ([Daniel Naber][6])
 
+Update (2026-12-12): SRX sentence splitting exists (`og-tokenizer/src/srx.rs`) and is fed by core resources; see the pipeline table in the compatibility matrix.
+
 ## `og-tagger`
 
 POS tagging and morphology.
@@ -246,6 +271,8 @@ disambiguation support
 ```
 
 This is one of the hardest parts for full compatibility.
+
+Update (2026-12-12): the OpenNLP chunker exists (`og-tagger/src/opennlp.rs`) and feeds chunk-aware pattern matching, alongside the per-language dictionary taggers.
 
 ## `og-languagemodel`
 
@@ -301,6 +328,10 @@ Compare replacements
 Compare rule IDs
 Generate diff reports
 ```
+
+## `og-bench`
+
+The 12th crate: measurement harness for engine build, rule matching and dictionary lookups, with golden signatures under `crates/og-bench/golden/` (`clean.json`, `err.json`, `multi.json`). Manual Java-vs-Rust runs go through [benchmarks.yml](../.github/workflows/benchmarks.yml); see matrix section 6.
 
 # 3. Migration strategy
 
@@ -502,69 +533,79 @@ Reason: English/German/French/Spanish will expose most engine features early: to
 
 # 8. Compatibility harness
 
-Build a CLI:
+The harness exists as the restored `og-compat` CLI (dev-only tooling in
+`crates/og-compat`, never linked into `og-server`). It has four subcommands:
 
 ```bash
-og-compat compare \
-  --java-lt ./languagetool.jar \
-  --rust-og ./target/release/og-server \
-  --language en-US \
-  --input fixtures/en/common_errors.txt
+og-compat check    --rust-url URL --language en-US --input FILE | --text TEXT
+og-compat compare  --rust-url URL (--java-url URL | --java-lt JAR [--java-port N]) --language L --input FILE | --text TEXT
+og-compat fixtures --rust-url URL [--java-url URL | --java-lt JAR] [--fixtures-dir DIR=fixtures]
+og-compat record   --rust-url URL [--fixtures-dir DIR=fixtures]
 ```
 
-Output:
+- `check` runs one input against the Rust server and prints its matches.
+- `compare` runs the same input against Rust and Java LT and diffs them
+  field by field: rule.id, message, offset, length, replacements and
+  category (issueType is parsed from the Java side). It prints a PASS/FAIL
+  report per match (missing match, offset mismatch, replacement mismatch,
+  wrong category) and exits non-zero unless everything passes.
+- `fixtures` replays every fixture file against its recorded golden.
+- `record` (re)writes the Rust goldens from a live `og-server` (matches
+  array only, so no volatile build-date churn), e.g.
+  `og-compat record --rust-url http://127.0.0.1:8081`.
+
+Fixture layout (`fixtures/en/` at the repo root):
 
 ```txt
-PASS: same matches
-FAIL: offset mismatch in RULE_ID
-FAIL: replacement mismatch in SPELLING_RULE
-FAIL: Java found rule X, Rust missed it
-FAIL: Rust found extra rule Y
+fixtures/en/
+  common_errors.txt
+  common_errors.expected_rust.json
+  whitespace.txt
+  whitespace.expected_rust.json
 ```
 
-This harness is your project manager.
+The goldens are re-recorded on current HEAD (camelCase shape), not restored
+stale from the fork. The in-process golden-fixtures test replays them and
+self-skips when no LanguageTool resources are present; the broader in-code
+golden suite in `og-compat` is unchanged.
+
+Java side: `--java-url` talks to an already-running Java LT server;
+`--java-lt JAR` spawns a local one
+(`java -cp <jar> org.languagetool.server.HTTPServer --port <port>`) and
+requires a local **Java 17+** runtime plus a LanguageTool jar. That spawn
+is the documented dev-tooling carve-out (section 11): it happens only in
+this dev CLI, never in `og-server`.
 
 # 9. API server parity
 
-The API should accept LT-style params:
+Current endpoint surface (see [compatibility-matrix.md](compatibility-matrix.md)
+section 4 for the full deviation ledger):
 
-```txt
-text
-language
-motherTongue
-enabledRules
-disabledRules
-enabledCategories
-disabledCategories
-level
-picky
-```
+| Endpoint | Notes |
+|---|---|
+| `POST/GET /v2/check` | LT-shaped matches. `language=auto` is widened to all 35 engine-backed short codes (over the 29 fallback languages the detector loads today). `extendedSentenceRanges` is populated, with Java camelCase `detectedLanguages`. User words suppress spelling matches (see `/v2/words`). |
+| `GET /v2/languages` | Engine-backed language list, derived from the 48 `ENGINE_CODES`. |
+| `GET /v2/version` | Server version. |
+| `GET /v2/info` | Software info (`OpenGrammar`). |
+| `GET /v2/maxtextlength` | Advertised maximum text length (100,000). |
+| `GET /v2/configinfo` | Java shape requiring `?language=` (missing/unknown is a 400). Software name `OpenGrammar`; lower-case `locQualityIssueType`; `minToCheckParagraph`, office flags and `ruleOptions` omitted; `isDictionaryBasedSpellingRule` wired across `SpellingCheckRule` and the native spellers. |
+| `GET/POST/DELETE /v2/words`, `POST /v2/words/add`, `POST /v2/words/delete` | Anonymous in-memory per-process store (not persisted), default `limit=10`, batch mode supported (batch delete returns `any_removed`). Checker-level suppression is exact/case-insensitive and covers `SPELLING_RULE`, `MORFOLOGIK_RULE*`, `*_SPELLING_RULE`, `HUNSPELL*` and `*_SPELLER_RULE`; it runs after overlap filtering. |
+| `GET /v2/users/me` | Anonymous non-premium stub; Java requires Basic Auth plus a user database. |
 
-Return LT-style response:
+`/v2/check` params: `text`, `language`, `motherTongue`, `enabledRules`,
+`disabledRules`, `enabledCategories`, `disabledCategories`, `level`,
+`picky`. `motherTongue` is wired (it selects L2 false-friend loading).
+`enabledOnly` is an **open question**: HEAD core semantics are restrictive
+(`enabledRules` restricts to the listed set and there is no `enabledOnly`
+parameter), while the fork emulated additive `enabledRules` semantics at
+the API layer. Do not restore the two-pass behaviour blindly — adjudicate
+with a real Java comparison via `og-compat compare` first.
 
-```txt
-software
-warnings
-language
-matches
-sentenceRanges
-extendedSentenceRanges
-```
-
-Focus first on:
-
-```txt
-text
-language
-matches
-offset
-length
-replacements
-rule
-category
-```
-
-Then add the rest.
+Response shape: `software`, `warnings`, `language`, `matches`,
+`sentenceRanges`, `extendedSentenceRanges` (populated, see above). On
+`RuleMatchRule`, `sourceFile` is populated for XML rules and `isPremium`
+is present internally with skip-if-false serialisation; `group`, `tags`,
+`tempOff` and `confidence` are absent.
 
 # 10. Hardest parts
 
@@ -596,15 +637,19 @@ No extension plan
 No desktop
 No LibreOffice
 No Java server
-No Java subprocess
+No Java subprocess in og-server or shipped libraries at runtime
 No JVM embedding
 No TOML/YAML grammar format
 No “simplified product MVP” as the final architecture
 ```
 
+Dev-only exception: `og-compat compare --java-lt` may spawn a local Java
+LanguageTool server (Java 17+) for comparison when run explicitly by a
+developer; `og-server` and the shipped libraries never do.
+
 # 12. Execution phases
 
-## Phase 0 — Source audit — [NOT STARTED 0%]
+## Phase 0 — Source audit — [DONE]
 
 ```txt
 Freeze upstream LanguageTool commit.
@@ -626,9 +671,9 @@ JAVA_RULE_PORT_LIST.md
 TEST_PORT_LIST.md
 ```
 
-**Status:** None of the four deliverable documents exist. The upstream LT commit has not been formally frozen.
+**Status:** Done and maintained. The upstream revision is frozen (`LT_FROZEN_REF` in `release.yml`, see header), the living ledger is [compatibility-matrix.md](compatibility-matrix.md), and per-suite evidence is recorded under [attributions/](attributions/).
 
-## Phase 1 — Rust API shell — [DONE 90%]
+## Phase 1 — Rust API shell — [DONE]
 
 ```txt
 Axum server
@@ -644,9 +689,9 @@ Deliverable:
 curl /v2/check works and returns valid LT-shaped JSON.
 ```
 
-**Status:** All 3 endpoints working. All 10 planned params parsed. Response has all 6 top-level fields. Remaining gaps: `level`/`picky`/`motherTongue` are dead fields (parsed but not acted on), `language.name` missing from response, `RuleMatch` lacks `type` field, `longCode` always equals `code`.
+**Status:** Done. The server in `og-api` serves the full route table in section 9 (`/v2/check` included, with LT-shaped software, language, matches, sentenceRanges and populated `extendedSentenceRanges`). `motherTongue` is wired through `CheckRequest` into engine L2 loading; `language.name`, `longCode` and `RuleMatch.type` are emitted.
 
-## Phase 2 — Core text model — [DONE 75%]
+## Phase 2 — Core text model — [DONE]
 
 ```txt
 Document
@@ -664,9 +709,9 @@ Deliverable:
 Can represent same data model as Java engine.
 ```
 
-**Status:** All 17 planned types exist. Checker pipeline works end-to-end. Gaps: no whitespace-before on tokens, no token type enum, no AnalyzedDocument type, Rule trait missing lifecycle/activation, two incompatible Tagger traits (og-core vs og-tagger), no RuleContext parameter.
+**Status:** Done. The core types and Checker pipeline run end to end for every engine. Current core evidence includes populated `extendedSentenceRanges` (`detectedLanguages`), `RuleMatchRule.sourceFile` for XML rules, skip-if-false `isPremium`, and `CheckRequest.user_words` suppression whose empty case is pinned byte-identical by test.
 
-## Phase 3 — Tokenizer and sentence splitter — [PARTIAL 50%]
+## Phase 3 — Tokenizer and sentence splitter — [DONE]
 
 ```txt
 Port sentence splitting behavior.
@@ -681,9 +726,9 @@ Deliverable:
 Tokenizer/sentence tests pass against Java fixtures.
 ```
 
-**Status:** Working sentence splitting and word tokenization with contraction handling, 130+ tests. Gaps: no SRX rule loading (37 abbreviations vs LT's hundreds), no URL/email detection, no hyphenated word handling, no numbered list detection. Not tested against Java fixtures.
+**Status:** Done. SRX sentence splitting exists (`og-tokenizer/src/srx.rs`, fed by core resources — the `langpack-core` pack is required) alongside offset-preserving word tokenization with contraction handling. Additional language-specific splitter behaviour is tracked per language in the compatibility matrix, not by a single percentage.
 
-## Phase 4 — XML parser/compiler — [PARTIAL 70%]
+## Phase 4 — XML parser/compiler — [DONE]
 
 ```txt
 Parse grammar.xml.
@@ -699,9 +744,9 @@ Deliverable:
 Can load English grammar.xml without crashing.
 ```
 
-**Status:** Can load real English grammar.xml (4000+ rules). XML levels 1-6 mostly implemented. Gaps: style.xml never loaded, `<rule description/sub_id>` attrs never parsed, `<url>`/`<short>` content dropped, example corrections always empty, no `<unify>`/`<phrases>`/`<while>`, no rule ID uniqueness validation.
+**Status:** Done. The XML parser/compiler loads real `grammar.xml` plus `style.xml` and `grammar_custom.xml`, parses descriptions, sub-ids, urls, shorts and examples, and resolves entities through the shared `og-xml::RuleEntityResolver` promoted into `og-xml`. `<unify>` is parsed and executed by the runtime (section 5 below), not stubbed.
 
-## Phase 5 — Pattern rule engine — [FUNCTIONAL 75%]
+## Phase 5 — Pattern rule engine — [WORKING]
 
 ```txt
 Implement token matcher.
@@ -717,9 +762,9 @@ Deliverable:
 Simple XML rule tests pass.
 ```
 
-**Status:** Full token matching (literal, regex, inflected, negate, POS, chunk, spacebefore, exceptions with scope, skip, min/max, OR/AND groups, antipatterns with overlap immunization, markers, backreferences, suggestion generation with case conversion and regexp transforms). Rayon parallel + first-token index. Gaps: most Java filters are stubs, `default_on`/`deprecated` not honored, `sub_id`/`url`/`short_message` not propagated to RuleMatch, date filters hardcoded to 2014.
+**Status:** Working, measured by pinned suites rather than a percentage. Token matching covers literal, regex, inflected, POS and chunk constraints, exceptions, antipatterns with immunisation, markers, backreferences, suggestion transforms and the `<unify>` runtime, with Java RuleFilter ports including the Catalan Wave 1 and Wave 2 filters. Current ceilings and residues per language are in matrix section 1.
 
-## Phase 6 — Spellchecker — [STUB 30%]
+## Phase 6 — Spellchecker — [WORKING]
 
 ```txt
 Load dictionaries.
@@ -735,9 +780,9 @@ Deliverable:
 SPELLING_RULE parity for English basic fixtures.
 ```
 
-**Status:** HashSet dictionary + brute-force Levenshtein suggestions (distance ≤ 3). SpellingCheckRule implements Rule trait. Can load plain word lists and detect unknown words. Gaps: no Hunspell .dic/.aff parsing, no compound handling, no word frequency ranking, no phonetic matching, O(N*M) suggestion performance, no language-specific spelling rules.
+**Status:** Working. Morfologik dictionary lookup and Hunspell `.dic`/`.aff` parsing both exist in `og-spell`, wired generically (`SpellingCheckRule`, `isDictionaryBasedSpellingRule` for configinfo) and through native spellers for de, ru-Yo, ast, br, da, eo, is, ml, nl and pl. Data-blocked spellers (lt, be, crh, ga-IE, el) are listed in matrix section 1 until their upstream dictionaries are present.
 
-## Phase 7 — POS/morphology/tagging — [PARTIAL 55%]
+## Phase 7 — POS/morphology/tagging — [WORKING]
 
 ```txt
 Load tagger dictionaries.
@@ -751,9 +796,9 @@ Deliverable:
 AnalyzedTokenReadings parity for selected fixtures.
 ```
 
-**Status:** EnglishTagger works with built-in ~2K-word dictionary + external dict_decoded.txt (259K lines) loading, heuristic unknown-word tagging, irregular verb/adjective lemmatization (~200 forms), morphological suffix stripping. Full Penn Treebank + LT extension tags. Gaps: no statistical POS tagger (LT uses trigram HMM), two incompatible Tagger traits, no auto-loading of external dicts at construction, possible IRREGULAR_FORMS bug (`running => go`), no morphological synthesis, English only.
+**Status:** Working. Per-language dictionary taggers load upstream dictionaries and produce lemma/POS readings across the 35 engine short codes, and the OpenNLP chunker exists in `og-tagger` (`opennlp.rs`) feeding chunk-aware matching. Remaining per-language tagger gaps are tracked in the matrix, not here.
 
-## Phase 8 — Disambiguation — [PARTIAL 65%]
+## Phase 8 — Disambiguation — [WORKING]
 
 ```txt
 Port disambiguation XML.
@@ -767,9 +812,9 @@ Deliverable:
 POS-dependent pattern rules start passing.
 ```
 
-**Status:** XmlDisambiguator loads real English disambiguation.xml (17K lines, >100 rules). Supports: text/regex matching, POS constraints, or/and groups, antipatterns, markers. Actions: setPos, replace, remove, add, filter, filterAll, ignoreSpelling. Applied before grammar rules in the pipeline. Gaps: unify action is a stub (no feature parsing), English only, disambiguation not tested against Java fixtures.
+**Status:** Working. The XML disambiguator loads and applies real `disambiguation.xml` files for the ported languages before grammar rules, including text/regex matching, POS constraints, groups, antipatterns and markers. The `<unify>` feature runtime is implemented (pattern-rule engine), so the former unify stub gap is closed.
 
-## Phase 9 — Native rule ports — [BARELY STARTED 10%]
+## Phase 9 — Native rule ports — [WORKING]
 
 ```txt
 Port Java Rule classes to Rust.
@@ -783,9 +828,9 @@ Deliverable:
 Native rule parity per language.
 ```
 
-**Status:** 4 generic native rules (WordRepeatRule, DoublePunctuationRule, UppercaseSentenceStartRule, CommaWhitespaceRule), 6 generic text-level rules (whitespace, unpaired brackets/quotes, long sentence, repeat beginning), 2 English-specific rules (AvsAnRule, SimpleReplaceRule). DateCheckFilter/NewYearDateFilter implemented as pattern engine filters. Gaps: no port tracking matrix, most Java filters are stubs, only English, no TextLevelRule ports per language.
+**Status:** Working. Generic native and text-level rules live in `og-rules` and per-language native ports live in `og-langs`, measured by the pinned example suites and attribution notes per language (matrix section 1). Remaining unported classes are tracked there as residues instead of a single completion percentage.
 
-## Phase 10 — Language modules — [ENGLISH ONLY 5%]
+## Phase 10 — Language modules — [WORKING]
 
 Repeat per language:
 
@@ -804,9 +849,9 @@ Deliverable:
 Language marked parity_pass in compatibility matrix.
 ```
 
-**Status:** English loads grammar.xml, disambiguation.xml, tagger dictionaries, spelling dictionaries. Has 2 native rules + spelling rule. 0 other languages have any module code (no de/, fr/, es/, pt/, pl/, nl/ directories). Gaps: no style.xml loading, no abbreviation loading, no grammar_custom.xml, no generic language factory, registry disconnected from engine, resources loaded from external LT directory (not vendored).
+**Status:** Working across 48 `ENGINE_CODES`, 35 short codes and 45 canonical engines, with `style.xml`, `grammar_custom.xml`, disambiguation, taggers and spelling loaded per language where upstream provides them. Measured pinned-suite ceilings are tracked in matrix section 1 (en and de at ceiling; pt, ca, fr and zh pinned totals as listed there; sv/sl/el/ga zero residue).
 
-## Phase 11 — Full test suite parity — [STUB 5%]
+## Phase 11 — Full test suite parity — [WORKING]
 
 ```txt
 Port JUnit tests to Rust integration tests.
@@ -821,9 +866,9 @@ cargo test passes.
 og-compat reports acceptable parity.
 ```
 
-**Status:** ~254 inline test functions across crates. og-test-runner can run XML example tests on real grammar.xml. og-compat has comparison types but no harness to run Java LT. Gaps: no golden test files or fixture directories, no CI pipeline, no clippy/rustfmt config, og-compat cannot invoke Java LT or Rust OG, GoldenFixture is dead code, many tests use hardcoded absolute paths.
+**Status:** Working. `og-test-runner` runs XML example suites, pinned per-language example suites record current ceilings in the matrix, `og-compat` provides the restored `check`/`compare`/`fixtures`/`record` CLI with `fixtures/en/` goldens (section 8), `og-bench/golden/` holds golden signatures, and the CI test workflow [ci.yml](../.github/workflows/ci.yml) runs fmt, clippy and workspace tests alongside benchmarks, release and resources. Known caveat: `og-test-runner` resolves resources only via a hardcoded `/home/agent/...` path, so its real-grammar tests silently skip on CI and other hosts (see matrix section 5).
 
-## Phase 12 — Performance — [PARTIAL 20%]
+## Phase 12 — Performance — [WORKING]
 
 Only after correctness.
 
@@ -841,7 +886,30 @@ Deliverable:
 Rust equal or faster than Java on same fixtures.
 ```
 
-**Status:** First-token word index (HashMap) for rule lookup. Rayon parallelism for sentence checking. Gaps: no compiled regex cache, no dictionary memory optimization (all HashSet<String>), no zero-copy token spans, spellchecker is O(N*M) per suggestion, FSA dictionary uses HashMap instead of trie/automaton.
+**Status:** Working and ongoing. Evidence artefacts are the `og-bench` harness with its golden signatures, the manual Java-vs-Rust [benchmarks.yml](../.github/workflows/benchmarks.yml) workflow, and the perf campaign PRs #14-17 (shared engines, regex caches, rule indexing and suggestion-search bounds). No benchmark numbers are copied into this plan; run `og-bench` at the frozen revision for current figures (matrix section 6).
+
+### Post-plan additions
+
+Work after the original plan was written, recorded here so the phases above
+stay readable as a plan of record:
+
+- **Performance campaigns (PRs #14-17):** shared-engine pinning, regex and
+  dictionary caching, first-token indexing and suggestion bounds, each
+  landed with measured before/after evidence.
+- **`og-bench` crate:** the permanent measurement harness, with golden
+  signatures in `crates/og-bench/golden/` and manual runs via
+  `benchmarks.yml`.
+- **Release resource packs:** `resources.yml` publishes `langpack-core` (always
+  required) plus per-language packs and `langpack-all`, cut from the frozen
+  `LT_FROZEN_REF`; published langpacks currently ship no n-gram data.
+- **Pinned per-language example suites:** successive refresh rounds pin
+  evaluated/passed totals in code, with run notes under
+  [attributions/](attributions/) and current ceilings consolidated in
+  [compatibility-matrix.md](compatibility-matrix.md) section 1.
+- **CI test workflow:** [ci.yml](../.github/workflows/ci.yml) runs fmt,
+  clippy and workspace tests with LanguageTool resources fetched at the
+  frozen ref, alongside the pre-existing benchmarks, release and resources
+  workflows.
 
 # 13. Final project definition
 
